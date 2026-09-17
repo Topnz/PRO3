@@ -1,0 +1,67 @@
+syntax = "proto3";
+option java_multiple_files = true;
+
+import "google/protobuf/timestamp.proto";
+
+package slaughterhouse;
+
+enum AnimalType
+{
+  COW = 0;
+  PIG = 1;
+  CHICKEN = 2;
+  LAMB = 3;
+}
+
+enum ProductType
+{
+  HALF_ANIMAL_PRODUCT = 0;
+  REPACK_PRODUCT = 1;
+}
+
+message AnimalRequest
+{
+  int32 animalId = 1;
+}
+
+message AnimalResponse
+{
+  int32 animalId = 1;
+  google.protobuf.Timestamp arrivalTime = 2;
+  google.protobuf.Timestamp registrationTime = 3;
+  AnimalType species = 4;
+  float weight = 5;
+}
+
+message RecallAnimalResponse
+{
+  repeated AnimalResponse animals = 1;
+}
+
+message RecallProductsResponse
+{
+  repeated ProductResponse products = 1;
+}
+
+message ProductRequest
+{
+  int32 productId = 1;
+}
+
+message ProductResponse
+{
+  int32 productId = 1;
+  ProductType productType = 2;
+  google.protobuf.Timestamp packedTime = 3;
+  string destination = 4;
+  repeated int32 trayIds = 5;
+}
+
+service SlaughterhouseService
+{
+  rpc getAnimal( AnimalRequest ) returns ( AnimalResponse );
+  rpc getProduct( ProductRequest ) returns ( ProductResponse );
+
+  rpc recallAnimal( ProductRequest ) returns ( RecallAnimalResponse );
+  rpc reportProduct( AnimalRequest ) returns ( RecallProductsResponse );
+}
