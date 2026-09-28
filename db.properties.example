@@ -1,0 +1,5 @@
+# Copy this file to db.properties (which is git-ignored) and fill in your values.
+# Take them from the Neon connection string: postgresql://USER:PASSWORD@HOST/DATABASE?...
+NEON_DB_URL=jdbc:postgresql://HOST/DATABASE?sslmode=require
+NEON_DB_USER=USER
+NEON_DB_PASSWORD=PASSWORD

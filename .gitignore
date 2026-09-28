@@ -14,6 +14,9 @@ target/
 
 discord.xml
 
+### Database credentials ###
+db.properties
+
 ### Eclipse ###
 .apt_generated
 .classpath
