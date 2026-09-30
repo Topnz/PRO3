@@ -28,7 +28,6 @@ public class SlaughterhouseClient
 
   public void run()
   {
-    // Vi tester client-metoderne her senere
     managedChannel.shutdown();
   }
 
