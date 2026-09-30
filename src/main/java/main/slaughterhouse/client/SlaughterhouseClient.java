@@ -5,12 +5,17 @@ import main.dto.DTOFactory;
 
 import java.util.ArrayList;
 import java.util.List;
+
+import com.google.type.DateTime;
+import io.grpc.StatusRuntimeException;
+import main.dto.DTOFactory;
+import main.slaughterhouse.domain.Animal;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
-import slaughterhouse.ProductRequest;
-import slaughterhouse.RecallAnimalResponse;
-import slaughterhouse.Slaughterhouse;
-import slaughterhouse.SlaughterhouseServiceGrpc;
+
+import main.slaughterhouse.domain.Product;
+import slaughterhouse.*;
+
 
 public class SlaughterhouseClient
 {
@@ -28,9 +33,68 @@ public class SlaughterhouseClient
 
   public void run()
   {
-    managedChannel.shutdown();
+    try
+    {
+      int productId = 1;
+      int animalId = 1;
+
+
+      System.out.println("Animals in product " + productId + ":");
+      for (Animal a : recallAnimals(productId))
+      {
+        System.out.println("  Animal #" + a.getAnimalId() + " " + a.getSpecies()
+            + " " + a.getWeight() + " kg, arrived " + format(a.getArrivalTime())
+            + ", registered " + format(a.getRegistrationTime()));
+      }
+
+      System.out.println();
+
+      System.out.println("Products with animal #" + animalId + ":");
+      for (ProductResponse p : reportProducts(animalId))
+      {
+        System.out.println("  Product #" + p.getProductId() + " " + p.getProductType()
+            + " -> " + p.getDestination() + ", trays " + p.getTrayIdsList());
+      }
+    }
+    finally
+    {
+      managedChannel.shutdown();
+    }
   }
 
+  private Animal getAnimal(int animalId)
+  {
+    try
+    {
+    AnimalRequest request =
+        DTOFactory.createAnimalRequest(animalId);
+
+    AnimalResponse response =
+        stub.getAnimal(request);
+    return DTOFactory.createAnimal(response);
+  }
+    catch (StatusRuntimeException ex)
+  {
+    System.err.println("getAnimal failed!: " + ex.getStatus());
+    return null;
+  }
+  }
+
+  private ProductResponse getProcuct(int productId)
+  {
+    try
+    {
+      ProductRequest request =
+          DTOFactory.createProductRequest(productId);
+      return stub.getProduct(request);
+
+    }
+    catch (StatusRuntimeException ex)
+    {
+      System.err.println("getProduct failed!: " + ex.getStatus());
+      return null;
+    }
+  }
 
   private List<Animal> recallAnimals(int productId)
   {
@@ -44,11 +108,37 @@ public class SlaughterhouseClient
 
       return DTOFactory.createAnimals(response);
     }
-    catch (Exception ex)
+    catch (StatusRuntimeException ex)
     {
-      ex.printStackTrace();
+      System.err.println("recallAnimal failed!: " + ex.getStatus());
       return new ArrayList<>();
     }
+  }
+
+  private List<ProductResponse> reportProducts(int animalId)
+  {
+    try
+    {
+      AnimalRequest request =
+          DTOFactory.createAnimalRequest(animalId);
+
+      RecallProductsResponse response =
+          stub.reportProduct(request);
+
+      return response.getProductsList();
+    }
+    catch (StatusRuntimeException ex)
+    {
+      System.err.println("reportProduct failed!: " + ex.getStatus());
+      return new ArrayList<>();
+    }
+  }
+
+  private static String format(DateTime dt)
+  {
+    return String.format("%04d-%02d-%02d %02d:%02d:%02d",
+        dt.getYear(), dt.getMonth(), dt.getDay(),
+        dt.getHours(), dt.getMinutes(), dt.getSeconds());
   }
 
 }
