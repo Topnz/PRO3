@@ -1,6 +1,5 @@
 package main.slaughterhouse.client;
 
-import io.grpc.Channel;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import slaughterhouse.SlaughterhouseServiceGrpc;
@@ -12,7 +11,7 @@ public class SlaughterhouseClient
 
   public SlaughterhouseClient()
   {
-    Channel = ManagedChannelBuilder
+    channel = ManagedChannelBuilder
         .forAddress("localhost", 9090)
         .usePlaintext()
         .build();
