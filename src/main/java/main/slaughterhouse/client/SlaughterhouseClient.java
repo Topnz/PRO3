@@ -35,15 +35,15 @@ public class SlaughterhouseClient
   {
     try
     {
-      int productId = 1;
-      int animalId = 1;
+      int productId = 180001;
+      int animalId = 100001;
 
 
       System.out.println("Animals in product " + productId + ":");
       for (Animal a : recallAnimals(productId))
       {
         System.out.println("  Animal #" + a.getAnimalId() + " " + a.getSpecies()
-            + " " + a.getWeight() + " kg, arrived " + format(a.getArrivalTime())
+            + " " + a.getWeight() + " kg from " + a.getOrigin() + ", arrived " + format(a.getArrivalTime())
             + ", registered " + format(a.getRegistrationTime()));
       }
 

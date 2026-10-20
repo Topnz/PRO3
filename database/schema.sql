@@ -7,8 +7,12 @@ CREATE TABLE IF NOT EXISTS animal
   arrival_time      TIMESTAMPTZ NOT NULL,
   registration_time TIMESTAMPTZ,
   species           VARCHAR(20),
-  weight            REAL
+  weight            REAL,
+  origin            VARCHAR(60)
 );
+
+-- Adds origin to databases created before the column existed.
+ALTER TABLE animal ADD COLUMN IF NOT EXISTS origin VARCHAR(60);
 
 CREATE TABLE IF NOT EXISTS tray
 (

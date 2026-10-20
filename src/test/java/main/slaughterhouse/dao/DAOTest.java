@@ -95,6 +95,7 @@ class DAOTest
 
     animal.setWeight(99.25f);
     animal.setSpecies(AnimalType.COW);
+    animal.setOrigin("Uruguay");
     animal.setRegistrationTime(dateTime(2026, 9, 28, 14, 0));
     animalDAO.update(animal);
 
@@ -144,6 +145,7 @@ class DAOTest
     assertEquals(animal.getArrivalTime(), fetched.getArrivalTime());
     assertNull(fetched.getRegistrationTime());
     assertNull(fetched.getSpecies());
+    assertNull(fetched.getOrigin());
   }
 
   // ------------------------------------------------------------------ Part
@@ -395,6 +397,7 @@ class DAOTest
     animal.setAnimalId(animalId);
     animal.setSpecies(species);
     animal.setWeight(weight);
+    animal.setOrigin("Denmark");
     animal.setRegistrationTime(dateTime(2026, 9, 28, 9, 15));
     return animal;
   }
@@ -439,6 +442,8 @@ class DAOTest
   {
     return items.stream().map(id::applyAsInt).sorted().collect(Collectors.toList());
   }
+
+
 
   private static void deleteTestRows() throws SQLException
   {

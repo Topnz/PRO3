@@ -31,6 +31,7 @@ message AnimalResponse
   google.protobuf.Timestamp registrationTime = 3;
   AnimalType species = 4;
   float weight = 5;
+  string origin = 6;
 }
 
 message RecallAnimalResponse

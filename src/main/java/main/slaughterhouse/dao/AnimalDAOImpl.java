@@ -27,8 +27,9 @@ public class AnimalDAOImpl implements AnimalDAO
   @Override
   public void create(Animal animal) throws SQLException
   {
-    String sql = "INSERT INTO animal (animal_id, arrival_time, registration_time, species, weight) "
-        + "VALUES (?, ?, ?, ?, ?)";
+    String sql = "INSERT INTO animal "
+        + "(animal_id, arrival_time, registration_time, species, weight, origin) "
+        + "VALUES (?, ?, ?, ?, ?, ?)";
 
     try (Connection connection = database.getConnection();
         PreparedStatement statement = connection.prepareStatement(sql))
@@ -43,14 +44,14 @@ public class AnimalDAOImpl implements AnimalDAO
   @Override
   public void update(Animal animal) throws SQLException
   {
-    String sql = "UPDATE animal SET registration_time = ?, species = ?, weight = ? "
+    String sql = "UPDATE animal SET registration_time = ?, species = ?, weight = ?, origin = ? "
         + "WHERE animal_id = ?";
 
     try (Connection connection = database.getConnection();
         PreparedStatement statement = connection.prepareStatement(sql))
     {
       setAnimalFields(statement, 1, animal);
-      statement.setInt(4, animal.getAnimalId());
+      statement.setInt(5, animal.getAnimalId());
       statement.executeUpdate();
     }
   }
@@ -119,6 +120,7 @@ public class AnimalDAOImpl implements AnimalDAO
       statement.setString(startIndex + 1, animal.getSpecies().name());
     }
     statement.setFloat(startIndex + 2, animal.getWeight());
+    statement.setString(startIndex + 3, animal.getOrigin());
   }
 
   private List<Animal> readAnimals(PreparedStatement statement) throws SQLException
@@ -135,6 +137,7 @@ public class AnimalDAOImpl implements AnimalDAO
         String species = resultSet.getString("species");
         animal.setSpecies(species == null ? null : AnimalType.valueOf(species));
         animal.setWeight(resultSet.getFloat("weight"));
+        animal.setOrigin(resultSet.getString("origin"));
         animals.add(animal);
       }
     }

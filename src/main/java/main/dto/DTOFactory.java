@@ -39,6 +39,8 @@ public class DTOFactory
         .setRegistrationTime(toTimestamp(animal.getRegistrationTime()))
         .setSpecies(toProtoAnimalType(animal.getSpecies()))
         .setWeight(animal.getWeight())
+        // Proto strings cannot be null - an unknown origin is sent as "".
+        .setOrigin(animal.getOrigin() == null ? "" : animal.getOrigin())
         .build();
   }
 
@@ -91,6 +93,7 @@ public class DTOFactory
     animal.setSpecies(toDomainAnimalType(response.getSpecies()));
     animal.setRegistrationTime(toDateTime(response.getRegistrationTime()));
     animal.setWeight(response.getWeight());
+    animal.setOrigin(response.getOrigin().isEmpty() ? null : response.getOrigin());
 
     return animal;
   }

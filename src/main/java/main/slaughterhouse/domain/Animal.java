@@ -11,10 +11,21 @@ public class Animal
   private AnimalType species;
   private DateTime registrationTime;
   private float weight;
+  private String origin;
 
   public void setWeight(float weight)
   {
     this.weight = weight;
+  }
+
+  public void setOrigin(String origin)
+  {
+    this.origin = origin;
+  }
+
+  public String getOrigin()
+  {
+    return origin;
   }
 
   public void setAnimalId(int animalId)
@@ -70,12 +81,13 @@ public class Animal
     return animalId == animal.animalId
         && Float.compare(weight, animal.weight) == 0 && Objects.equals(
         arrivalTime, animal.arrivalTime) && species == animal.species
-        && Objects.equals(registrationTime, animal.registrationTime);
+        && Objects.equals(registrationTime, animal.registrationTime)
+        && Objects.equals(origin, animal.origin);
   }
 
   @Override public int hashCode()
   {
     return Objects.hash(animalId, arrivalTime, species, registrationTime,
-        weight);
+        weight, origin);
   }
 }

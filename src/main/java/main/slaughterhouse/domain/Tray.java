@@ -10,6 +10,7 @@ public class Tray
   private int amountOfParts;
   private final ArrayList<Part> parts;
 
+
   public ArrayList<Part> getParts()
   {
     return parts;
