@@ -3,6 +3,7 @@ package main.slaughterhouse.server.controller;
 import main.slaughterhouse.domain.Animal;
 import main.slaughterhouse.server.service.AnimalService;
 
+
 public class AnimalController
 {
   private final AnimalService animalService;
@@ -10,6 +11,14 @@ public class AnimalController
   public AnimalController(AnimalService animalService)
   {
     this.animalService = animalService;
+  }
+
+  @GetMapping
+  public List<Animal> getAllAnimals(
+      @RequestParam int page,
+      @RequestParam int size)
+  {
+    return animalService.findAll(page, size);
   }
 
   @GetMapping("/animals")
