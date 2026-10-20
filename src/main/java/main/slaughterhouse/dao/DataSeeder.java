@@ -135,7 +135,8 @@ public class DataSeeder
       arrival = arrival.plusMinutes(60 + random.nextInt(360));
       AnimalType species = randomSpecies();
 
-      Animal animal = new Animal(dateTime(arrival));
+      Animal animal = new Animal();
+      animal.setArrivalTime(dateTime(arrival));
       animal.setAnimalId(nextAnimalId++);
       animal.setSpecies(species);
       animal.setWeight(round(randomWeight(species)));
@@ -149,7 +150,8 @@ public class DataSeeder
     LocalDateTime now = LocalDateTime.now().withSecond(0).withNano(0);
     for (int i = 0; i < UNREGISTERED_ANIMALS; i++)
     {
-      Animal animal = new Animal(dateTime(now.minusMinutes(10 + random.nextInt(240))));
+      Animal animal = new Animal();
+      animal.setArrivalTime(dateTime(now.minusMinutes(10 + random.nextInt(240))));
       animal.setAnimalId(nextAnimalId++);
       animal.setOrigin(randomOrigin());
       animalDAO.create(animal);

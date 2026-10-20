@@ -5,6 +5,7 @@ import main.slaughterhouse.server.controller.AnimalController;
 import org.springframework.hateoas.server.RepresentationModelAssembler;
 import org.springframework.stereotype.Component;
 
+import static main.slaughterhouse.server.controller.TimeMapper.toLocalDateTime;
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
@@ -13,9 +14,13 @@ import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
   {
     @Override public AnimalModel toModel(Animal animal)
     {
-      return new AnimalModel(animal.getAnimalId(), animal.getArrivalTime(),
-          animal.getSpecies(), animal.getRegistrationTime(),
-          animal.getWeight(), animal.getOrigin())
+      // Animal uses weight 0 for "not weighed yet"; JSON shows null instead.
+      Float weight = animal.getSpecies() == null && animal.getWeight() == 0
+          ? null : animal.getWeight();
+
+      return new AnimalModel(animal.getAnimalId(), toLocalDateTime(animal.getArrivalTime()),
+          animal.getSpecies(), toLocalDateTime(animal.getRegistrationTime()),
+          weight, animal.getOrigin())
           .add(linkTo(
               methodOn(AnimalController.class).getAnimal(animal.getAnimalId())).withSelfRel())
           .add(linkTo(methodOn(AnimalController.class).getAnimals(0, 20)).withRel(

@@ -136,7 +136,8 @@ class DAOTest
   void animalWithoutRegistrationIsSavedAndFetched() throws SQLException
   {
     // Freshly arrived animals have only an arrival time.
-    Animal animal = new Animal(dateTime(2026, 9, 28, 8, 0));
+    Animal animal = new Animal();
+    animal.setArrivalTime(dateTime(2026, 9, 28, 8, 0));
     animal.setAnimalId(ANIMAL_1);
     animalDAO.create(animal);
 
@@ -458,7 +459,8 @@ class DAOTest
 
   private static Animal createAnimal(int animalId, AnimalType species, float weight)
   {
-    Animal animal = new Animal(dateTime(2026, 9, 28, 8, 0));
+    Animal animal = new Animal();
+    animal.setArrivalTime(dateTime(2026, 9, 28, 8, 0));
     animal.setAnimalId(animalId);
     animal.setSpecies(species);
     animal.setWeight(weight);

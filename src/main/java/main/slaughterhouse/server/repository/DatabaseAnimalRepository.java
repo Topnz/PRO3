@@ -37,8 +37,9 @@ public class DatabaseAnimalRepository implements AnimalRepository
   {
     try
     {
-      animalDAO.create(animal);
-      return animal;
+      int animalId = animalDAO.create(animal);
+      // Read back what was saved, e.g. the country's real name for "uy".
+      return animalDAO.getById(animalId).orElseThrow();
     }
     catch (SQLException e)
     {
@@ -190,7 +191,8 @@ public class DatabaseAnimalRepository implements AnimalRepository
         throw new NoSuchElementException("No animal with id " + animal.getAnimalId());
       }
       animalDAO.update(animal);
-      return animal;
+      // Read back what was saved, e.g. the country's real name for "uy".
+      return animalDAO.getById(animal.getAnimalId()).orElseThrow();
     }
     catch (SQLException e)
     {

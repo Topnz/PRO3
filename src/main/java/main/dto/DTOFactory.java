@@ -88,7 +88,8 @@ public class DTOFactory
 
   public static Animal createAnimal(AnimalResponse response)
   {
-    Animal animal = new Animal(toDateTime(response.getArrivalTime()));
+    Animal animal = new Animal();
+    animal.setArrivalTime(toDateTime(response.getArrivalTime()));
     animal.setAnimalId(response.getAnimalId());
     animal.setSpecies(toDomainAnimalType(response.getSpecies()));
     animal.setRegistrationTime(toDateTime(response.getRegistrationTime()));

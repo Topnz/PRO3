@@ -253,7 +253,8 @@ public class AnimalDAOImpl implements AnimalDAO
     {
       while (resultSet.next())
       {
-        Animal animal = new Animal(toDateTime(resultSet.getTimestamp("arrival_time")));
+        Animal animal = new Animal();
+        animal.setArrivalTime(toDateTime(resultSet.getTimestamp("arrival_time")));
         animal.setAnimalId(resultSet.getInt("animal_id"));
         animal.setRegistrationTime(toDateTime(resultSet.getTimestamp("registration_time")));
         String species = resultSet.getString("species");

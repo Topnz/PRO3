@@ -1,7 +1,6 @@
 package main.slaughterhouse.server.controller;
 
 import jakarta.validation.Valid;
-import main.slaughterhouse.domain.Animal;
 import main.slaughterhouse.server.assembler.AnimalModelAssembler;
 import main.slaughterhouse.server.assembler.model.AnimalModel;
 import main.slaughterhouse.server.controller.request.CreateAnimalRequest;
@@ -15,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 
+import static main.slaughterhouse.server.controller.TimeMapper.toDateTime;
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
@@ -143,9 +143,9 @@ public class AnimalController
   {
     AnimalModel animalModel = animalModelAssembler.toModel(
         animalService.createAnimal(
-            createAnimalRequest.arrivalTime(),
+            toDateTime(createAnimalRequest.arrivalTime()),
             createAnimalRequest.species(),
-            createAnimalRequest.weight(),
+            createAnimalRequest.weightOrZero(),
             createAnimalRequest.origin()));
     return ResponseEntity.created(
             animalModel.getRequiredLink(IanaLinkRelations.SELF).toUri())
@@ -161,9 +161,9 @@ public class AnimalController
   {
     return animalService.findAnimalById(id)
         .map(animal -> {
-          animal.setArrivalTime(request.arrivalTime());
+          animal.setArrivalTime(toDateTime(request.arrivalTime()));
           animal.setSpecies(request.species());
-          animal.setWeight(request.weight());
+          animal.setWeight(request.weightOrZero());
           animal.setOrigin(request.origin());
 
           return ResponseEntity.ok(

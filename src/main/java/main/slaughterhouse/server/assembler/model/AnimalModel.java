@@ -2,28 +2,34 @@ package main.slaughterhouse.server.assembler.model;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.google.type.DateTime;
-import main.slaughterhouse.domain.Animal;
 import main.slaughterhouse.domain.AnimalType;
 import org.springframework.hateoas.RepresentationModel;
+import org.springframework.hateoas.server.core.Relation;
 
+import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * An animal as JSON, with HATEOAS links. Times are LocalDateTime in UTC
+ * (Jackson cannot handle protobuf DateTime). species, registrationTime and
+ * weight are null for an animal that has arrived but is not registered yet.
+ */
+@Relation(collectionRelation = "animals", itemRelation = "animal")
 public class AnimalModel extends RepresentationModel<AnimalModel>
   {
     private int animalId;
-    private DateTime arrivalTime;
+    private LocalDateTime arrivalTime;
     private AnimalType species;
-    private DateTime registrationTime;
-    private float weight;
+    private LocalDateTime registrationTime;
+    private Float weight;
     private String origin;
 
     @JsonCreator
     public AnimalModel(@JsonProperty("animalId") int animalId,
-        @JsonProperty("arrivalTime") DateTime arrivalTime,
+        @JsonProperty("arrivalTime") LocalDateTime arrivalTime,
         @JsonProperty("species") AnimalType species,
-        @JsonProperty("registrationTime") DateTime registrationTime,
-        @JsonProperty("weight") float weight,
+        @JsonProperty("registrationTime") LocalDateTime registrationTime,
+        @JsonProperty("weight") Float weight,
         @JsonProperty("origin") String origin)
     {
       this.animalId = animalId;
@@ -34,7 +40,7 @@ public class AnimalModel extends RepresentationModel<AnimalModel>
       this.origin = origin;
     }
 
-    public void setWeight(float weight)
+    public void setWeight(Float weight)
     {
       this.weight = weight;
     }
@@ -59,7 +65,7 @@ public class AnimalModel extends RepresentationModel<AnimalModel>
       this.species = species;
     }
 
-    public void setRegistrationTime(DateTime registrationTime)
+    public void setRegistrationTime(LocalDateTime registrationTime)
     {
       this.registrationTime = registrationTime;
     }
@@ -69,7 +75,7 @@ public class AnimalModel extends RepresentationModel<AnimalModel>
       return animalId;
     }
 
-    public DateTime getArrivalTime()
+    public LocalDateTime getArrivalTime()
     {
       return arrivalTime;
     }
@@ -79,37 +85,41 @@ public class AnimalModel extends RepresentationModel<AnimalModel>
       return species;
     }
 
-    public DateTime getRegistrationTime()
+    public LocalDateTime getRegistrationTime()
     {
       return registrationTime;
     }
 
-    public float getWeight()
+    public Float getWeight()
     {
       return weight;
     }
 
-    public void setArrivalTime(DateTime arrivalTime)
+    public void setArrivalTime(LocalDateTime arrivalTime)
     {
       this.arrivalTime = arrivalTime;
     }
 
+    // Compares data and links (super.equals), so two models are only equal
+    // if they also point to the same places.
     @Override public boolean equals(Object o)
     {
-      if (o == null || getClass() != o.getClass())
+      if (this == o)
+        return true;
+      if (o == null || getClass() != o.getClass() || !super.equals(o))
         return false;
-      main.slaughterhouse.domain.Animal animal = (main.slaughterhouse.domain.Animal) o;
-      return animalId == animal.getAnimalId()
-          && Float.compare(weight, animal.getWeight()) == 0 && Objects.equals(
-          arrivalTime, animal.getArrivalTime()) && species == animal.getSpecies()
-          && Objects.equals(registrationTime, animal.getRegistrationTime())
-          && Objects.equals(origin, animal.getOrigin());
+      AnimalModel other = (AnimalModel) o;
+      return animalId == other.animalId
+          && Objects.equals(weight, other.weight)
+          && Objects.equals(arrivalTime, other.arrivalTime)
+          && species == other.species
+          && Objects.equals(registrationTime, other.registrationTime)
+          && Objects.equals(origin, other.origin);
     }
 
     @Override public int hashCode()
     {
-      return Objects.hash(animalId, arrivalTime, species, registrationTime,
+      return Objects.hash(super.hashCode(), animalId, arrivalTime, species, registrationTime,
           weight, origin);
     }
   }
-
