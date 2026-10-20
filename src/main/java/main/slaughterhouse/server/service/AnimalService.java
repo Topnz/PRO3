@@ -2,11 +2,13 @@ package main.slaughterhouse.server.service;
 
 import main.slaughterhouse.domain.Animal;
 import main.slaughterhouse.server.repository.AnimalRepository;
+import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+@Service
 public class AnimalService implements AnimalServiceInterface
 {
   private final AnimalRepository animalRepository;
