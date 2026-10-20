@@ -139,10 +139,14 @@ public class AnimalController
 
   @PostMapping("/animals")
   public ResponseEntity<AnimalModel> createAnimal(
-      @Valid @RequestBody CreateAnimalRequest request)
+      @Valid @RequestBody CreateAnimalRequest createAnimalRequest)
   {
     AnimalModel animalModel = AnimalModelAssembler.toModel(
-        animalService.createAnimal();
+        animalService.createAnimal(
+            createAnimalRequest.arrivalTime(),
+            createAnimalRequest.species(),
+            createAnimalRequest.weight(),
+            createAnimalRequest.origin()));
     return ResponseEntity.created(
             animalModel.getRequiredLink(IanaLinkRelations.SELF).toUri())
         .body(animalModel);
