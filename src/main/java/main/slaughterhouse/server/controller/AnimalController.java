@@ -141,15 +141,11 @@ public class AnimalController
   public ResponseEntity<AnimalModel> createAnimal(
       @Valid @RequestBody CreateAnimalRequest request)
   {
-    Animal animal = new Animal(request.arrivalTime());
-    animal.setSpecies(request.species());
-    animal.setWeight(request.weight());
-    animal.setOrigin(request.origin());
-
-    AnimalModel model = animalModelAssembler.toModel(animalService.createAnimal(animal));
+    AnimalModel animalModel = AnimalModelAssembler.toModel(
+        animalService.createAnimal();
     return ResponseEntity.created(
-            model.getRequiredLink(IanaLinkRelations.SELF).toUri())
-        .body(model);
+            animalModel.getRequiredLink(IanaLinkRelations.SELF).toUri())
+        .body(animalModel);
   }
 
   // ---------- Update ----------
