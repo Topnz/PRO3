@@ -15,15 +15,10 @@ import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
     {
       return new AnimalModel(animal.getAnimalId(), animal.getArrivalTime(),
           animal.getSpecies(), animal.getRegistrationTime(),
-          animal.getWeight(), animal.getOrigin()
+          animal.getWeight(), animal.getOrigin())
           .add(linkTo(
-              methodOn(AnimalController.class).getAnimalId(animal.getAnimalId())).withSelfRel())
-          .add(linkTo(methodOn(AnimalController.class).getArrivalTime()).withRel(
-              "cities"))
-          .add(linkTo(methodOn(CountryController.class).getCountry(
-              animal.getCountry().getCode())).withRel("country"));
-
+              methodOn(AnimalController.class).getAnimal(animal.getAnimalId())).withSelfRel())
+          .add(linkTo(methodOn(AnimalController.class).getAnimals(0, 20)).withRel(
+              "animals"));
     }
   }
-
-}

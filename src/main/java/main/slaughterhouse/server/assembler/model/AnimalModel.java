@@ -5,10 +5,11 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.google.type.DateTime;
 import main.slaughterhouse.domain.Animal;
 import main.slaughterhouse.domain.AnimalType;
+import org.springframework.hateoas.RepresentationModel;
 
 import java.util.Objects;
 
-public class AnimalModel extends RepresentationModel<Animal>
+public class AnimalModel extends RepresentationModel<AnimalModel>
   {
     private int animalId;
     private DateTime arrivalTime;
@@ -18,7 +19,7 @@ public class AnimalModel extends RepresentationModel<Animal>
     private String origin;
 
     @JsonCreator
-    public RepresentationModel(@JsonProperty("animalId") int animalId,
+    public AnimalModel(@JsonProperty("animalId") int animalId,
         @JsonProperty("arrivalTime") DateTime arrivalTime,
         @JsonProperty("species") AnimalType species,
         @JsonProperty("registrationTime") DateTime registrationTime,
@@ -88,7 +89,7 @@ public class AnimalModel extends RepresentationModel<Animal>
       return weight;
     }
 
-    public Animal(DateTime arrivalTime)
+    public void setArrivalTime(DateTime arrivalTime)
     {
       this.arrivalTime = arrivalTime;
     }
@@ -98,11 +99,11 @@ public class AnimalModel extends RepresentationModel<Animal>
       if (o == null || getClass() != o.getClass())
         return false;
       main.slaughterhouse.domain.Animal animal = (main.slaughterhouse.domain.Animal) o;
-      return animalId == animal.animalId
-          && Float.compare(weight, animal.weight) == 0 && Objects.equals(
-          arrivalTime, animal.arrivalTime) && species == animal.species
-          && Objects.equals(registrationTime, animal.registrationTime)
-          && Objects.equals(origin, animal.origin);
+      return animalId == animal.getAnimalId()
+          && Float.compare(weight, animal.getWeight()) == 0 && Objects.equals(
+          arrivalTime, animal.getArrivalTime()) && species == animal.getSpecies()
+          && Objects.equals(registrationTime, animal.getRegistrationTime())
+          && Objects.equals(origin, animal.getOrigin());
     }
 
     @Override public int hashCode()

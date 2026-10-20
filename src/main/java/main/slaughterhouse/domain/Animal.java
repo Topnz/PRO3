@@ -68,7 +68,7 @@ public class Animal
     return weight;
   }
 
-  public Animal(DateTime arrivalTime)
+  public void setArrivalTime(DateTime arrivalTime)
   {
     this.arrivalTime = arrivalTime;
   }
