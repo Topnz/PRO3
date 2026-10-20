@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import main.slaughterhouse.domain.AnimalType;
 import java.util.Set;
 
-public record CreateAnimalRequest(@NotBlank int Id, @NotBlank DateTime arrivalTime, @NotNull Set<AnimalType> species,
+public record CreateAnimalRequest(@NotBlank int Id, @NotBlank DateTime arrivalTime, @NotNull  AnimalType species,
                                   @NotBlank DateTime registrationTime, @NotNull float weight, @NotBlank String origin)
 {
 }

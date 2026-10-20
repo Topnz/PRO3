@@ -141,7 +141,7 @@ public class AnimalController
   public ResponseEntity<AnimalModel> createAnimal(
       @Valid @RequestBody CreateAnimalRequest createAnimalRequest)
   {
-    AnimalModel animalModel = AnimalModelAssembler.toModel(
+    AnimalModel animalModel = animalModelAssembler.toModel(
         animalService.createAnimal(
             createAnimalRequest.arrivalTime(),
             createAnimalRequest.species(),
@@ -155,20 +155,22 @@ public class AnimalController
   // ---------- Update ----------
 
   @PutMapping("/animals/{id}")
-  public ResponseEntity<AnimalModel> updateAnimal(@PathVariable int id,
+  public ResponseEntity<AnimalModel> updateAnimal(
+      @PathVariable int id,
       @Valid @RequestBody UpdateAnimalRequest request)
   {
-    if (animalService.findAnimalById(id).isEmpty())
-      return ResponseEntity.notFound().build();
+    return animalService.findAnimalById(id)
+        .map(animal -> {
+          animal.setArrivalTime(request.arrivalTime());
+          animal.setSpecies(request.species());
+          animal.setWeight(request.weight());
+          animal.setOrigin(request.origin());
 
-    Animal animal = new Animal(request.arrivalTime());
-    animal.setAnimalId(id);
-    animal.setSpecies(request.species());
-    animal.setWeight(request.weight());
-    animal.setOrigin(request.origin());
-
-    return ResponseEntity.ok(
-        animalModelAssembler.toModel(animalService.updateAnimal(animal)));
+          return ResponseEntity.ok(
+              animalModelAssembler.toModel(
+                  animalService.updateAnimal(animal)));
+        })
+        .orElse(ResponseEntity.notFound().build());
   }
 
   // ---------- Delete ----------

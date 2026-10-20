@@ -1,6 +1,8 @@
 package main.slaughterhouse.server.service;
 
+import com.google.type.DateTime;
 import main.slaughterhouse.domain.Animal;
+import main.slaughterhouse.domain.AnimalType;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -14,7 +16,11 @@ import java.util.Optional;
 public interface AnimalServiceInterface
 {
   //Create
-  Animal createAnimal(Animal animal);
+  Animal createAnimal(
+      DateTime arrivalTime,
+      AnimalType species,
+      float weight,
+      String origin);
 
   //Read
   List<Animal> findAll(int page, int size);
@@ -31,5 +37,5 @@ public interface AnimalServiceInterface
   Animal updateAnimal(Animal animal);
 
   //Delete
-  Animal deleteAnimal(int id);
+ void deleteAnimal(int id);
 }

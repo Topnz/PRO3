@@ -1,6 +1,8 @@
 package main.slaughterhouse.server.service;
 
+import com.google.type.DateTime;
 import main.slaughterhouse.domain.Animal;
+import main.slaughterhouse.domain.AnimalType;
 import main.slaughterhouse.server.repository.AnimalRepository;
 import org.springframework.stereotype.Service;
 
@@ -21,7 +23,10 @@ public class AnimalService implements AnimalServiceInterface
   //Create
 
   @Override
-  public Animal createAnimal(Animal animal)
+  public Animal createAnimal(DateTime arrivalTime,
+      AnimalType species,
+      float weight,
+      String origin)
   {
     // TODO
     return null;
@@ -107,9 +112,8 @@ public class AnimalService implements AnimalServiceInterface
   //Delete
 
   @Override
-  public Animal deleteAnimal(int id)
+  public void deleteAnimal(int id)
   {
-    // TODO
-    return null;
+
   }
 }

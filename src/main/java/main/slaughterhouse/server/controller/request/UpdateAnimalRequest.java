@@ -7,7 +7,7 @@ import main.slaughterhouse.domain.AnimalType;
 
 import java.util.Set;
 
-public record UpdateAnimalRequest(@NotBlank int Id, @NotBlank DateTime arrivalTime, @NotNull Set<AnimalType> species,
+public record UpdateAnimalRequest(@NotBlank int Id, @NotBlank DateTime arrivalTime, @NotNull AnimalType species,
                                   @NotBlank DateTime registrationTime, @NotNull float weight, @NotBlank String origin)
 {
 }
