@@ -17,6 +17,10 @@ discord.xml
 ### Database credentials ###
 db.properties
 
+### HTTPS keystore and its password ###
+*.p12
+ssl.properties
+
 ### Eclipse ###
 .apt_generated
 .classpath
