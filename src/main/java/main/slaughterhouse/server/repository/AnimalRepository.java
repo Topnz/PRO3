@@ -18,10 +18,10 @@ public interface AnimalRepository
   //Create
 
   /**
-   * Saves a new animal.
+   * Saves a new animal. If its id is 0 the database chooses one.
    *
    * @param animal the animal to save, with arrival time set
-   * @return the saved animal
+   * @return the saved animal, with its id set
    */
   Animal createAnimal(Animal animal);
 

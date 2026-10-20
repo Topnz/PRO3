@@ -2,22 +2,31 @@ package main.slaughterhouse.dao;
 
 import com.google.protobuf.Duration;
 import com.google.type.DateTime;
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
 
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
-import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Properties;
 
 /**
- * Opens JDBC connections to the Neon (PostgreSQL) database.
+ * Hands out JDBC connections to the Neon (PostgreSQL) database from a HikariCP pool.
+ * <p>
+ * Opening a new connection to Neon costs a TLS handshake over the network, so
+ * the pool keeps a few open and reuses them. DAOs still call getConnection()
+ * and close() as before - close() returns the connection to the pool.
+ * Create one DatabaseConnection per program and close it when the program ends.
  * <p>
  * Settings are read from the file db.properties in the project folder
  * same names override the file:
@@ -27,19 +36,24 @@ import java.util.Properties;
  *   <li>NEON_DB_PASSWORD</li>
  * </ul>
  */
-public class DatabaseConnection
+public class DatabaseConnection implements AutoCloseable
 {
   public static final Path CONFIG_FILE = Path.of("db.properties");
 
-  private final String url;
-  private final String user;
-  private final String password;
+  // Small on purpose: Neon's free tier allows only a limited number of connections.
+  private static final int MAX_POOL_SIZE = 5;
+
+  private final HikariDataSource dataSource;
 
   public DatabaseConnection(String url, String user, String password)
   {
-    this.url = url;
-    this.user = user;
-    this.password = password;
+    HikariConfig config = new HikariConfig();
+    config.setJdbcUrl(url);
+    config.setUsername(user);
+    config.setPassword(password);
+    config.setMaximumPoolSize(MAX_POOL_SIZE);
+    config.setPoolName("slaughterhouse");
+    this.dataSource = new HikariDataSource(config);
   }
 
   public static DatabaseConnection fromConfig()
@@ -60,9 +74,21 @@ public class DatabaseConnection
         && get("NEON_DB_PASSWORD", properties) != null;
   }
 
+  /**
+   * @return a connection from the pool - close it (try-with-resources) to give it back
+   */
   public Connection getConnection() throws SQLException
   {
-    return DriverManager.getConnection(url, user, password);
+    return dataSource.getConnection();
+  }
+
+  /**
+   * Closes all pooled connections.
+   */
+  @Override
+  public void close()
+  {
+    dataSource.close();
   }
 
   private static Properties loadConfigFile()
@@ -101,6 +127,44 @@ public class DatabaseConnection
           + CONFIG_FILE.toAbsolutePath() + " or as an environment variable");
     }
     return value;
+  }
+
+  /**
+   * SQL for an id value in an INSERT: the given id, or the next generated one
+   * if the id is set with {@link #setIdOrGenerate}(..., 0). Use with
+   * "RETURNING id_column" to get the id back.
+   */
+  static String idOrGenerated(String table, String idColumn)
+  {
+    return "COALESCE(?, nextval(pg_get_serial_sequence('" + table + "', '" + idColumn + "')))";
+  }
+
+  /**
+   * Sets the parameter for {@link #idOrGenerated}: id 0 means "let the database choose".
+   */
+  static void setIdOrGenerate(PreparedStatement statement, int index, int id)
+      throws SQLException
+  {
+    if (id == 0)
+    {
+      statement.setNull(index, Types.INTEGER);
+    }
+    else
+    {
+      statement.setInt(index, id);
+    }
+  }
+
+  /**
+   * Runs an INSERT ... RETURNING id_column and returns the id.
+   */
+  static int executeInsertReturningId(PreparedStatement statement) throws SQLException
+  {
+    try (ResultSet resultSet = statement.executeQuery())
+    {
+      resultSet.next();
+      return resultSet.getInt(1);
+    }
   }
 
   static Timestamp toSqlTimestamp(DateTime dateTime)

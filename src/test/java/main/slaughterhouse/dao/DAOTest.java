@@ -389,6 +389,71 @@ class DAOTest
         ids(productDAO.getProductsByAnimalId(ANIMAL_2), Product::getProductId));
   }
 
+  // ------------------------------------------------ Generated ids and CHECK
+
+  @Test
+  void animalWithIdZeroGetsGeneratedId() throws SQLException
+  {
+    Animal animal = createAnimal(0, AnimalType.PIG, 105.5f);
+    int animalId = animalDAO.create(animal);
+    try
+    {
+      // Generated ids start above the test and seed ranges.
+      assertTrue(animalId >= 1_000_000);
+      assertEquals(animalId, animal.getAnimalId());
+      assertEquals(animal, animalDAO.getById(animalId).orElseThrow());
+    }
+    finally
+    {
+      animalDAO.delete(animalId);
+    }
+  }
+
+  @Test
+  void productWithIdZeroGetsGeneratedIdAndItsTrays() throws SQLException
+  {
+    trayDAO.create(new Tray(TRAY_1, 50f, PartType.PORK_HAM));
+    RepackProduct product = new RepackProduct(0, PartType.PORK_HAM, 4);
+    product.setTrayId(TRAY_1);
+
+    int productId = productDAO.create(product);
+    try
+    {
+      assertTrue(productId >= 1_000_000);
+      assertEquals(List.of(TRAY_1), productDAO.getById(productId).orElseThrow().getTrayIds());
+    }
+    finally
+    {
+      productDAO.delete(productId);
+    }
+  }
+
+  @Test
+  void negativeAnimalWeightIsRejected()
+  {
+    Animal animal = createAnimal(ANIMAL_1, AnimalType.PIG, -5f);
+
+    assertThrows(SQLException.class, () -> animalDAO.create(animal));
+  }
+
+  @Test
+  void registrationBeforeArrivalIsRejected()
+  {
+    Animal animal = createAnimal(ANIMAL_1, AnimalType.PIG, 105.5f);
+    animal.setRegistrationTime(dateTime(2026, 9, 28, 7, 0)); // arrival is 08:00
+
+    assertThrows(SQLException.class, () -> animalDAO.create(animal));
+  }
+
+  @Test
+  void partWithoutWeightIsRejected() throws SQLException
+  {
+    animalDAO.create(createAnimal(ANIMAL_1, AnimalType.PIG, 105.5f));
+    Part part = new Part(PART_1, ANIMAL_1, 0f, PartType.PORK_HAM, null);
+
+    assertThrows(SQLException.class, () -> partDAO.create(part));
+  }
+
   // --------------------------------------------------------------- Helpers
 
   private static Animal createAnimal(int animalId, AnimalType species, float weight)

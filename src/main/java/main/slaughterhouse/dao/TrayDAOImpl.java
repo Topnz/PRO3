@@ -13,6 +13,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import static main.slaughterhouse.dao.DatabaseConnection.executeInsertReturningId;
+import static main.slaughterhouse.dao.DatabaseConnection.idOrGenerated;
+import static main.slaughterhouse.dao.DatabaseConnection.setIdOrGenerate;
+
 public class TrayDAOImpl implements TrayDAO
 {
   private final DatabaseConnection database;
@@ -27,30 +31,34 @@ public class TrayDAOImpl implements TrayDAO
   /**
    * Inserts the tray and assigns any parts it already holds to it.
    * The parts themselves must already exist (see {@link PartDAO#create}).
+   * Tray has no id setter, so a generated id is only returned.
    */
   @Override
-  public void create(Tray tray) throws SQLException
+  public int create(Tray tray) throws SQLException
   {
     try (Connection connection = database.getConnection())
     {
       connection.setAutoCommit(false);
       try
       {
+        int trayId;
         try (PreparedStatement statement = connection.prepareStatement(
-            "INSERT INTO tray (tray_id, max_weight, part_type) VALUES (?, ?, ?)"))
+            "INSERT INTO tray (tray_id, max_weight, part_type) "
+                + "VALUES (" + idOrGenerated("tray", "tray_id") + ", ?, ?) RETURNING tray_id"))
         {
-          statement.setInt(1, tray.getTrayId());
+          setIdOrGenerate(statement, 1, tray.getTrayId());
           statement.setFloat(2, tray.getMaxWeight());
           statement.setString(3, tray.getPartType().name());
-          statement.executeUpdate();
+          trayId = executeInsertReturningId(statement);
         }
 
         for (Part part : tray.getParts())
         {
-          setPartTray(connection, part.getPartId(), tray.getTrayId());
+          setPartTray(connection, part.getPartId(), trayId);
         }
 
         connection.commit();
+        return trayId;
       }
       catch (SQLException e)
       {

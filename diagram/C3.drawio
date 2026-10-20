@@ -1,0 +1,49 @@
+<mxfile host="Electron">
+  <diagram id="page2" name="C3 – Component">
+    <mxGraphModel dx="1084" dy="709" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="n32" parent="1" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#5b9bd5;strokeColor=#3f7fb9;fontColor=#ffffff;" value="&lt;b style=&#39;font-size:14px&#39;&gt;Recall Client&lt;/b&gt;&lt;br&gt;&lt;span style=&#39;font-size:10px&#39;&gt;[Container: Java, gRPC client]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&#39;font-size:10px&#39;&gt;Sends recall and lookup requests&lt;/span&gt;" vertex="1">
+          <mxGeometry height="110" width="240" x="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n33" parent="1" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=3;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;fontColor=#333333;align=left;verticalAlign=bottom;spacing=12;align=right;" value="&lt;b style=&#39;font-size:13px&#39;&gt;gRPC service&lt;/b&gt;&lt;br&gt;&lt;span style=&#39;font-size:10px&#39;&gt;[Container: Java, gRPC – SlaughterhouseServer, port 9090]&lt;/span&gt;" vertex="1">
+          <mxGeometry height="540" width="880" y="240" as="geometry" />
+        </mxCell>
+        <mxCell id="n34" parent="1" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" value="&lt;b style=&#39;font-size:14px&#39;&gt;Service implementation&lt;/b&gt;&lt;br&gt;&lt;span style=&#39;font-size:10px&#39;&gt;[Component: SlaughterhouseImpl, gRPC]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&#39;font-size:10px&#39;&gt;getAnimal, getProduct,&lt;br&gt;recallAnimal, reportProduct&lt;/span&gt;" vertex="1">
+          <mxGeometry height="150" width="300" x="40" y="300" as="geometry" />
+        </mxCell>
+        <mxCell id="n35" parent="1" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" value="&lt;b style=&#39;font-size:14px&#39;&gt;Mapper&lt;/b&gt;&lt;br&gt;&lt;span style=&#39;font-size:10px&#39;&gt;[Component: DTOFactory]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&#39;font-size:10px&#39;&gt;Converts proto messages ⇄ model objects&lt;/span&gt;" vertex="1">
+          <mxGeometry height="150" width="300" x="540" y="300" as="geometry" />
+        </mxCell>
+        <mxCell id="n36" parent="1" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" value="&lt;b style=&#39;font-size:14px&#39;&gt;Repo / DAO&lt;/b&gt;&lt;br&gt;&lt;span style=&#39;font-size:10px&#39;&gt;[Component: AnimalDAO, PartDAO, TrayDAO, ProductDAO, DatabaseConnection]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&#39;font-size:10px&#39;&gt;DAO interfaces + *Impl classes.&lt;br&gt;Queries the database with SQL via JDBC&lt;/span&gt;" vertex="1">
+          <mxGeometry height="150" width="300" x="40" y="560" as="geometry" />
+        </mxCell>
+        <mxCell id="n37" parent="1" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#1a1a1a;" value="&lt;b style=&#39;font-size:14px&#39;&gt;Model&lt;/b&gt;&lt;br&gt;&lt;span style=&#39;font-size:10px&#39;&gt;[Component: Animal, Part, Tray, Product, HalfAnimalProduct, RepackProduct]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&#39;font-size:10px&#39;&gt;Domain classes + enums&lt;/span&gt;" vertex="1">
+          <mxGeometry height="150" width="300" x="540" y="560" as="geometry" />
+        </mxCell>
+        <mxCell id="n38" parent="1" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;shape=cylinder3;size=14;boundedLbl=1;backgroundOutline=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#1a1a1a;" value="&lt;b style=&#39;font-size:14px&#39;&gt;Database&lt;/b&gt;&lt;br&gt;&lt;span style=&#39;font-size:10px&#39;&gt;[Container: NeonDB (PostgreSQL)]&lt;/span&gt;" vertex="1">
+          <mxGeometry height="140" width="200" x="90" y="880" as="geometry" />
+        </mxCell>
+        <mxCell id="n39" edge="1" parent="1" source="n32" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="n34" value="Recall requests&lt;br&gt;[gRPC/HTTP2, sync]">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n40" edge="1" parent="1" source="n34" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="n35" value="Converts requests /&lt;br&gt;responses">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n41" edge="1" parent="1" source="n34" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="n36" value="Reads &amp;amp; saves data">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n42" edge="1" parent="1" source="n35" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="n37" value="Reads / creates">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n43" edge="1" parent="1" source="n36" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="n37" value="Builds from rows">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n44" edge="1" parent="1" source="n36" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="n38" value="Reads &amp;amp; writes&lt;br&gt;[JDBC / SQL]">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

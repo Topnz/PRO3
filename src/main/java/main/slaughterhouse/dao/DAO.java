@@ -6,7 +6,12 @@ import java.util.Optional;
 
 public interface DAO<T>
 {
-  void create(T item) throws SQLException;
+  /**
+   * Saves a new item. If the item's id is 0 the database generates one.
+   *
+   * @return the item's id - the generated one if the id was 0
+   */
+  int create(T item) throws SQLException;
 
   void update(T item) throws SQLException;
 

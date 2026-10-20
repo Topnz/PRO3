@@ -1,165 +1,185 @@
 package main.slaughterhouse.server.controller;
 
-
+import jakarta.validation.Valid;
 import main.slaughterhouse.domain.Animal;
+import main.slaughterhouse.server.assembler.AnimalModelAssembler;
+import main.slaughterhouse.server.assembler.model.AnimalModel;
+import main.slaughterhouse.server.controller.request.CreateAnimalRequest;
+import main.slaughterhouse.server.controller.request.UpdateAnimalRequest;
 import main.slaughterhouse.server.service.AnimalServiceInterface;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.HttpStatus;
+import org.springframework.hateoas.CollectionModel;
+import org.springframework.hateoas.IanaLinkRelations;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
 
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
 @RestController
-@RequestMapping("/animals")
-
+@RequestMapping("/api")
 public class AnimalController
 {
   private final AnimalServiceInterface animalService;
+  private final AnimalModelAssembler animalModelAssembler;
 
-  public AnimalController(AnimalServiceInterface animalService)
+  public AnimalController(AnimalServiceInterface animalService,
+      AnimalModelAssembler animalModelAssembler)
   {
     this.animalService = animalService;
-  }
-
-  // ---------- Create ----------
-
-  @PostMapping
-  public ResponseEntity<Animal> createAnimal(@RequestBody Animal animal)
-  {
-    Animal created = animalService.createAnimal(animal);
-    addLinks(created);
-    return new ResponseEntity<>(created, HttpStatus.CREATED);
+    this.animalModelAssembler = animalModelAssembler;
   }
 
   // ---------- Read ----------
 
-  @GetMapping
-  public ResponseEntity<List<Animal>> findAll(
+  @GetMapping("/animals")
+  public ResponseEntity<CollectionModel<AnimalModel>> getAnimals(
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size)
   {
-    List<Animal> animals = animalService.findAll(page, size);
-    animals.forEach(this::addSelfLink);
-    return new ResponseEntity<>(animals, HttpStatus.OK);
+    return ResponseEntity.ok(
+        animalModelAssembler.toCollectionModel(animalService.findAll(page, size))
+            .add(linkTo(methodOn(AnimalController.class).getAnimals(page, size))
+                .withSelfRel()));
   }
 
-  @GetMapping("/{id}")
-  public ResponseEntity<Animal> findAnimalById(@PathVariable("id") int id)
+  @GetMapping("/animals/{id}")
+  public ResponseEntity<AnimalModel> getAnimal(@PathVariable int id)
   {
-    Optional<Animal> animal = animalService.findAnimalById(id);
-
-    if (animal.isEmpty())
-      return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-
-    Animal a = animal.get();
-    addLinks(a);
-    return new ResponseEntity<>(a, HttpStatus.OK);
+    return animalService.findAnimalById(id)
+        .map(animalModelAssembler::toModel)
+        .map(ResponseEntity::ok)
+        .orElse(ResponseEntity.notFound().build());
   }
 
-  @GetMapping("/species/{species}")
-  public ResponseEntity<List<Animal>> findBySpecies(@PathVariable("species") String species)
+  @GetMapping(value = "/animals", params = "species")
+  public ResponseEntity<CollectionModel<AnimalModel>> getAnimalsBySpecies(
+      @RequestParam String species)
   {
-    return ok(animalService.findBySpecies(species));
+    return ResponseEntity.ok(
+        animalModelAssembler.toCollectionModel(animalService.findBySpecies(species))
+            .add(linkTo(methodOn(AnimalController.class).getAnimalsBySpecies(species))
+                .withSelfRel()));
   }
 
-  @GetMapping("/origin/{origin}")
-  public ResponseEntity<List<Animal>> findByOrigin(@PathVariable("origin") String origin)
+  @GetMapping(value = "/animals", params = "origin")
+  public ResponseEntity<CollectionModel<AnimalModel>> getAnimalsByOrigin(
+      @RequestParam String origin)
   {
-    return ok(animalService.findByOrigin(origin));
+    return ResponseEntity.ok(
+        animalModelAssembler.toCollectionModel(animalService.findByOrigin(origin))
+            .add(linkTo(methodOn(AnimalController.class).getAnimalsByOrigin(origin))
+                .withSelfRel()));
   }
 
-  @GetMapping("/weight")
-  public ResponseEntity<List<Animal>> findByWeightRange(
-      @RequestParam int lower,
-      @RequestParam int higher)
+  @GetMapping(value = "/animals", params = {"minWeight", "maxWeight"})
+  public ResponseEntity<CollectionModel<AnimalModel>> getAnimalsByWeightRange(
+      @RequestParam int minWeight, @RequestParam int maxWeight)
   {
-    return ok(animalService.findByWeightRange(lower, higher));
+    return ResponseEntity.ok(
+        animalModelAssembler.toCollectionModel(
+                animalService.findByWeightRange(minWeight, maxWeight))
+            .add(linkTo(methodOn(AnimalController.class)
+                .getAnimalsByWeightRange(minWeight, maxWeight)).withSelfRel()));
   }
 
-  @GetMapping("/arrival")
-  public ResponseEntity<List<Animal>> findByArrivalTimeRange(
-      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
-      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to)
+  @GetMapping(value = "/animals", params = {"arrivedFrom", "arrivedTo"})
+  public ResponseEntity<CollectionModel<AnimalModel>> getAnimalsByArrival(
+      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime arrivedFrom,
+      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime arrivedTo)
   {
-    return ok(animalService.findByArrivalTimeRange(from, to));
+    return ResponseEntity.ok(
+        animalModelAssembler.toCollectionModel(
+                animalService.findByArrivalTimeRange(arrivedFrom, arrivedTo))
+            .add(linkTo(methodOn(AnimalController.class)
+                .getAnimalsByArrival(arrivedFrom, arrivedTo)).withSelfRel()));
   }
 
-  @GetMapping("/registration")
-  public ResponseEntity<List<Animal>> findByRegistrationTimeRange(
-      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
-      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to)
+  @GetMapping(value = "/animals", params = {"registeredFrom", "registeredTo"})
+  public ResponseEntity<CollectionModel<AnimalModel>> getAnimalsByRegistration(
+      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime registeredFrom,
+      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime registeredTo)
   {
-    return ok(animalService.findByRegistrationTimeRange(from, to));
+    return ResponseEntity.ok(
+        animalModelAssembler.toCollectionModel(
+                animalService.findByRegistrationTimeRange(registeredFrom, registeredTo))
+            .add(linkTo(methodOn(AnimalController.class)
+                .getAnimalsByRegistration(registeredFrom, registeredTo)).withSelfRel()));
   }
 
-  @GetMapping("/origin/{origin}/time")
-  public ResponseEntity<List<Animal>> findByOriginAndTimeRange(
-      @PathVariable("origin") String origin,
-      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
-      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to)
+  @GetMapping(value = "/animals", params = {"origin", "arrivedFrom", "arrivedTo"})
+  public ResponseEntity<CollectionModel<AnimalModel>> getAnimalsByOriginAndTime(
+      @RequestParam String origin,
+      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime arrivedFrom,
+      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime arrivedTo)
   {
-    return ok(animalService.findByOriginAndTimeRange(origin, from, to));
+    return ResponseEntity.ok(
+        animalModelAssembler.toCollectionModel(
+                animalService.findByOriginAndTimeRange(origin, arrivedFrom, arrivedTo))
+            .add(linkTo(methodOn(AnimalController.class)
+                .getAnimalsByOriginAndTime(origin, arrivedFrom, arrivedTo)).withSelfRel()));
   }
 
-  @GetMapping("/species/{species}/time")
-  public ResponseEntity<List<Animal>> findBySpeciesAndTimeRange(
-      @PathVariable("species") String species,
-      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
-      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to)
+  @GetMapping(value = "/animals", params = {"species", "arrivedFrom", "arrivedTo"})
+  public ResponseEntity<CollectionModel<AnimalModel>> getAnimalsBySpeciesAndTime(
+      @RequestParam String species,
+      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime arrivedFrom,
+      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime arrivedTo)
   {
-    return ok(animalService.findBySpeciesAndTimeRange(species, from, to));
+    return ResponseEntity.ok(
+        animalModelAssembler.toCollectionModel(
+                animalService.findBySpeciesAndTimeRange(species, arrivedFrom, arrivedTo))
+            .add(linkTo(methodOn(AnimalController.class)
+                .getAnimalsBySpeciesAndTime(species, arrivedFrom, arrivedTo)).withSelfRel()));
+  }
+
+  // ---------- Create ----------
+
+  @PostMapping("/animals")
+  public ResponseEntity<AnimalModel> createAnimal(
+      @Valid @RequestBody CreateAnimalRequest request)
+  {
+    Animal animal = new Animal(request.arrivalTime());
+    animal.setSpecies(request.species());
+    animal.setWeight(request.weight());
+    animal.setOrigin(request.origin());
+
+    AnimalModel model = animalModelAssembler.toModel(animalService.createAnimal(animal));
+    return ResponseEntity.created(
+            model.getRequiredLink(IanaLinkRelations.SELF).toUri())
+        .body(model);
   }
 
   // ---------- Update ----------
 
-  @PutMapping("/{id}")
-  public ResponseEntity<Animal> updateAnimal(@PathVariable("id") int id, @RequestBody Animal animal)
+  @PutMapping("/animals/{id}")
+  public ResponseEntity<AnimalModel> updateAnimal(@PathVariable int id,
+      @Valid @RequestBody UpdateAnimalRequest request)
   {
     if (animalService.findAnimalById(id).isEmpty())
-      return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+      return ResponseEntity.notFound().build();
 
-    animal.setAnimalId(id); // sørg for at id'et i URL'en bruges
-    Animal updated = animalService.updateAnimal(animal);
-    addLinks(updated);
-    return new ResponseEntity<>(updated, HttpStatus.OK);
+    Animal animal = new Animal(request.arrivalTime());
+    animal.setAnimalId(id);
+    animal.setSpecies(request.species());
+    animal.setWeight(request.weight());
+    animal.setOrigin(request.origin());
+
+    return ResponseEntity.ok(
+        animalModelAssembler.toModel(animalService.updateAnimal(animal)));
   }
 
   // ---------- Delete ----------
 
-  @DeleteMapping("/{id}")
-  public ResponseEntity<Animal> deleteAnimal(@PathVariable("id") int id)
+  @DeleteMapping("/animals/{id}")
+  public ResponseEntity<Void> deleteAnimal(@PathVariable int id)
   {
     if (animalService.findAnimalById(id).isEmpty())
-      return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+      return ResponseEntity.notFound().build();
 
-    Animal deleted = animalService.deleteAnimal(id);
-    return new ResponseEntity<>(deleted, HttpStatus.OK);
+    animalService.deleteAnimal(id);
+    return ResponseEntity.noContent().build();
   }
-
-  // ---------- Helpers ----------
-
-  private ResponseEntity<List<Animal>> ok(List<Animal> animals)
-  {
-    animals.forEach(this::addSelfLink);
-    return new ResponseEntity<>(animals, HttpStatus.OK);
-  }
-
-  private void addSelfLink(Animal a)
-  {
-    a.add(linkTo(methodOn(AnimalController.class).findAnimalById(a.getAnimalId())).withSelfRel());
-  }
-
-  private void addLinks(Animal a)
-  {
-    addSelfLink(a);
-    a.add(linkTo(methodOn(AnimalController.class).findAll(0, 20)).withRel("all"));
-  }
-
-
 }
