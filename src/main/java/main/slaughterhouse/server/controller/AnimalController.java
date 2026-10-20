@@ -27,14 +27,6 @@ public class AnimalController
     this.animalService = animalService;
   }
 
-  @GetMapping
-  public List<Animal> getAllAnimals(
-      @RequestParam int page,
-      @RequestParam int size)
-  {
-    return animalService.findAll(page, size);
-  }
-
   // ---------- Create ----------
 
   @PostMapping
@@ -132,7 +124,7 @@ public class AnimalController
     if (animalService.findAnimalById(id).isEmpty())
       return new ResponseEntity<>(HttpStatus.NOT_FOUND);
 
-    animal.setId(id); // sørg for at id'et i URL'en bruges
+    animal.setAnimalId(id); // sørg for at id'et i URL'en bruges
     Animal updated = animalService.updateAnimal(animal);
     addLinks(updated);
     return new ResponseEntity<>(updated, HttpStatus.OK);
@@ -160,7 +152,7 @@ public class AnimalController
 
   private void addSelfLink(Animal a)
   {
-    a.add(linkTo(methodOn(AnimalController.class).findAnimalById(a.getId())).withSelfRel());
+    a.add(linkTo(methodOn(AnimalController.class).findAnimalById(a.getAnimalId())).withSelfRel());
   }
 
   private void addLinks(Animal a)
