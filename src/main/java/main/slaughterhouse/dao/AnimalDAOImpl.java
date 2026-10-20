@@ -1,5 +1,6 @@
 package main.slaughterhouse.dao;
 
+import com.google.type.DateTime;
 import main.slaughterhouse.domain.Animal;
 import main.slaughterhouse.domain.AnimalType;
 
@@ -103,6 +104,82 @@ public class AnimalDAOImpl implements AnimalDAO
         PreparedStatement statement = connection.prepareStatement(sql))
     {
       statement.setInt(1, productId);
+      return readAnimals(statement);
+    }
+  }
+
+  @Override
+  public List<Animal> getPage(int limit, int offset) throws SQLException
+  {
+    return query("SELECT * FROM animal ORDER BY animal_id LIMIT ? OFFSET ?", limit, offset);
+  }
+
+  @Override
+  public List<Animal> getBySpecies(AnimalType species) throws SQLException
+  {
+    return query("SELECT * FROM animal WHERE species = ? ORDER BY animal_id", species.name());
+  }
+
+  @Override
+  public List<Animal> getByOrigin(String origin) throws SQLException
+  {
+    return query("SELECT * FROM animal WHERE LOWER(origin) = LOWER(?) ORDER BY animal_id",
+        origin);
+  }
+
+  @Override
+  public List<Animal> getByWeightRange(float minWeight, float maxWeight) throws SQLException
+  {
+    return query("SELECT * FROM animal WHERE weight BETWEEN ? AND ? ORDER BY animal_id",
+        minWeight, maxWeight);
+  }
+
+  @Override
+  public List<Animal> getByArrivalTimeRange(DateTime from, DateTime to) throws SQLException
+  {
+    return query("SELECT * FROM animal WHERE arrival_time BETWEEN ? AND ? ORDER BY animal_id",
+        toSqlTimestamp(from), toSqlTimestamp(to));
+  }
+
+  @Override
+  public List<Animal> getByRegistrationTimeRange(DateTime from, DateTime to)
+      throws SQLException
+  {
+    // BETWEEN is never true for NULL, so unregistered animals are left out.
+    return query("SELECT * FROM animal WHERE registration_time BETWEEN ? AND ? "
+        + "ORDER BY animal_id", toSqlTimestamp(from), toSqlTimestamp(to));
+  }
+
+  @Override
+  public List<Animal> getByOriginAndArrivalTimeRange(String origin, DateTime from, DateTime to)
+      throws SQLException
+  {
+    return query("SELECT * FROM animal WHERE LOWER(origin) = LOWER(?) "
+            + "AND arrival_time BETWEEN ? AND ? ORDER BY animal_id",
+        origin, toSqlTimestamp(from), toSqlTimestamp(to));
+  }
+
+  @Override
+  public List<Animal> getBySpeciesAndArrivalTimeRange(AnimalType species, DateTime from,
+      DateTime to) throws SQLException
+  {
+    return query("SELECT * FROM animal WHERE species = ? "
+            + "AND arrival_time BETWEEN ? AND ? ORDER BY animal_id",
+        species.name(), toSqlTimestamp(from), toSqlTimestamp(to));
+  }
+
+  /**
+   * Runs a SELECT on the animal table with the given parameters in order.
+   */
+  private List<Animal> query(String sql, Object... parameters) throws SQLException
+  {
+    try (Connection connection = database.getConnection();
+        PreparedStatement statement = connection.prepareStatement(sql))
+    {
+      for (int i = 0; i < parameters.length; i++)
+      {
+        statement.setObject(i + 1, parameters[i]);
+      }
       return readAnimals(statement);
     }
   }
