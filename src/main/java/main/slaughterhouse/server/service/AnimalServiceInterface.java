@@ -1,4 +1,4 @@
-package main.slaughterhouse.server.Services;
+package main.slaughterhouse.server.service;
 
 import main.slaughterhouse.domain.Animal;
 
