@@ -46,8 +46,9 @@ public class DataSeeder
       "Meny Skanderborg", "SuperBrugsen Randers", "Coop 365 Herning", "Salling Aarhus",
       "Kvickly Viborg", "Restaurant Frederikshøj", "Slagter Munch København"};
 
+  // Must be names (or codes) in the country table.
   private static final String[] ORIGINS = {
-      "Denmark", "Germany", "Sweden", "Poland", "Netherlands", "England", "Ireland",
+      "Denmark", "Germany", "Sweden", "Poland", "Netherlands", "United Kingdom", "Ireland",
       "France", "Spain", "Uruguay", "Argentina", "Brazil", "New Zealand", "Australia"};
 
   private final Random random = new Random(42);
@@ -81,7 +82,10 @@ public class DataSeeder
       return;
     }
 
-    new DataSeeder(DatabaseConnection.fromConfig()).seed();
+    try (DatabaseConnection database = DatabaseConnection.fromConfig())
+    {
+      new DataSeeder(database).seed();
+    }
   }
 
   public void seed() throws SQLException

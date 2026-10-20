@@ -13,11 +13,27 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import static main.slaughterhouse.dao.DatabaseConnection.executeInsertReturningId;
+import static main.slaughterhouse.dao.DatabaseConnection.idOrGenerated;
+import static main.slaughterhouse.dao.DatabaseConnection.setIdOrGenerate;
 import static main.slaughterhouse.dao.DatabaseConnection.toDateTime;
 import static main.slaughterhouse.dao.DatabaseConnection.toSqlTimestamp;
 
+/**
+ * The database stores an animal's origin as a country code (animal.origin_code
+ * -> country). Animal.getOrigin() holds the country name: names and codes are
+ * both accepted when saving, e.g. "Uruguay", "uruguay" or "UY", and the
+ * country's name is returned when reading.
+ */
 public class AnimalDAOImpl implements AnimalDAO
 {
+  // Every read goes through this, so origin_name is always the country's name.
+  private static final String SELECT_ANIMAL = "SELECT a.*, c.name AS origin_name "
+      + "FROM animal a LEFT JOIN country c ON c.code = a.origin_code ";
+
+  // Matches a country by name (any case) or by its two-letter code.
+  private static final String COUNTRY_MATCHES = "(LOWER(c.name) = LOWER(?) OR c.code = UPPER(?))";
+
   private final DatabaseConnection database;
 
   public AnimalDAOImpl(DatabaseConnection database)
@@ -25,33 +41,44 @@ public class AnimalDAOImpl implements AnimalDAO
     this.database = database;
   }
 
+  /**
+   * A generated id is also set on the animal.
+   *
+   * @throws IllegalArgumentException if the origin is not a known country
+   */
   @Override
-  public void create(Animal animal) throws SQLException
+  public int create(Animal animal) throws SQLException
   {
     String sql = "INSERT INTO animal "
-        + "(animal_id, arrival_time, registration_time, species, weight, origin) "
-        + "VALUES (?, ?, ?, ?, ?, ?)";
+        + "(animal_id, arrival_time, registration_time, species, weight, origin_code) "
+        + "VALUES (" + idOrGenerated("animal", "animal_id") + ", ?, ?, ?, ?, ?) "
+        + "RETURNING animal_id";
 
     try (Connection connection = database.getConnection();
         PreparedStatement statement = connection.prepareStatement(sql))
     {
-      statement.setInt(1, animal.getAnimalId());
+      setIdOrGenerate(statement, 1, animal.getAnimalId());
       statement.setTimestamp(2, toSqlTimestamp(animal.getArrivalTime()));
-      setAnimalFields(statement, 3, animal);
-      statement.executeUpdate();
+      setAnimalFields(connection, statement, 3, animal);
+      int animalId = executeInsertReturningId(statement);
+      animal.setAnimalId(animalId);
+      return animalId;
     }
   }
 
+  /**
+   * @throws IllegalArgumentException if the origin is not a known country
+   */
   @Override
   public void update(Animal animal) throws SQLException
   {
-    String sql = "UPDATE animal SET registration_time = ?, species = ?, weight = ?, origin = ? "
-        + "WHERE animal_id = ?";
+    String sql = "UPDATE animal SET registration_time = ?, species = ?, weight = ?, "
+        + "origin_code = ? WHERE animal_id = ?";
 
     try (Connection connection = database.getConnection();
         PreparedStatement statement = connection.prepareStatement(sql))
     {
-      setAnimalFields(statement, 1, animal);
+      setAnimalFields(connection, statement, 1, animal);
       statement.setInt(5, animal.getAnimalId());
       statement.executeUpdate();
     }
@@ -72,72 +99,55 @@ public class AnimalDAOImpl implements AnimalDAO
   @Override
   public Optional<Animal> getById(int animalId) throws SQLException
   {
-    try (Connection connection = database.getConnection();
-        PreparedStatement statement = connection.prepareStatement(
-            "SELECT * FROM animal WHERE animal_id = ?"))
-    {
-      statement.setInt(1, animalId);
-      List<Animal> animals = readAnimals(statement);
-      return animals.isEmpty() ? Optional.empty() : Optional.of(animals.get(0));
-    }
+    List<Animal> animals = query(SELECT_ANIMAL + "WHERE a.animal_id = ?", animalId);
+    return animals.isEmpty() ? Optional.empty() : Optional.of(animals.get(0));
   }
 
   @Override
   public List<Animal> getAll() throws SQLException
   {
-    try (Connection connection = database.getConnection();
-        PreparedStatement statement = connection.prepareStatement("SELECT * FROM animal"))
-    {
-      return readAnimals(statement);
-    }
+    return query(SELECT_ANIMAL + "ORDER BY a.animal_id");
   }
 
   @Override
   public List<Animal> getAnimalsByProductId(int productId) throws SQLException
   {
-    String sql = "SELECT DISTINCT a.* FROM animal a "
-        + "JOIN part p ON p.animal_id = a.animal_id "
+    return query(SELECT_ANIMAL + "WHERE a.animal_id IN ("
+        + "SELECT p.animal_id FROM part p "
         + "JOIN product_tray pt ON pt.tray_id = p.tray_id "
-        + "WHERE pt.product_id = ?";
-
-    try (Connection connection = database.getConnection();
-        PreparedStatement statement = connection.prepareStatement(sql))
-    {
-      statement.setInt(1, productId);
-      return readAnimals(statement);
-    }
+        + "WHERE pt.product_id = ?) ORDER BY a.animal_id", productId);
   }
 
   @Override
   public List<Animal> getPage(int limit, int offset) throws SQLException
   {
-    return query("SELECT * FROM animal ORDER BY animal_id LIMIT ? OFFSET ?", limit, offset);
+    return query(SELECT_ANIMAL + "ORDER BY a.animal_id LIMIT ? OFFSET ?", limit, offset);
   }
 
   @Override
   public List<Animal> getBySpecies(AnimalType species) throws SQLException
   {
-    return query("SELECT * FROM animal WHERE species = ? ORDER BY animal_id", species.name());
+    return query(SELECT_ANIMAL + "WHERE a.species = ? ORDER BY a.animal_id", species.name());
   }
 
   @Override
   public List<Animal> getByOrigin(String origin) throws SQLException
   {
-    return query("SELECT * FROM animal WHERE LOWER(origin) = LOWER(?) ORDER BY animal_id",
-        origin);
+    return query(SELECT_ANIMAL + "WHERE " + COUNTRY_MATCHES + " ORDER BY a.animal_id",
+        origin, origin);
   }
 
   @Override
   public List<Animal> getByWeightRange(float minWeight, float maxWeight) throws SQLException
   {
-    return query("SELECT * FROM animal WHERE weight BETWEEN ? AND ? ORDER BY animal_id",
+    return query(SELECT_ANIMAL + "WHERE a.weight BETWEEN ? AND ? ORDER BY a.animal_id",
         minWeight, maxWeight);
   }
 
   @Override
   public List<Animal> getByArrivalTimeRange(DateTime from, DateTime to) throws SQLException
   {
-    return query("SELECT * FROM animal WHERE arrival_time BETWEEN ? AND ? ORDER BY animal_id",
+    return query(SELECT_ANIMAL + "WHERE a.arrival_time BETWEEN ? AND ? ORDER BY a.animal_id",
         toSqlTimestamp(from), toSqlTimestamp(to));
   }
 
@@ -146,25 +156,25 @@ public class AnimalDAOImpl implements AnimalDAO
       throws SQLException
   {
     // BETWEEN is never true for NULL, so unregistered animals are left out.
-    return query("SELECT * FROM animal WHERE registration_time BETWEEN ? AND ? "
-        + "ORDER BY animal_id", toSqlTimestamp(from), toSqlTimestamp(to));
+    return query(SELECT_ANIMAL + "WHERE a.registration_time BETWEEN ? AND ? "
+        + "ORDER BY a.animal_id", toSqlTimestamp(from), toSqlTimestamp(to));
   }
 
   @Override
   public List<Animal> getByOriginAndArrivalTimeRange(String origin, DateTime from, DateTime to)
       throws SQLException
   {
-    return query("SELECT * FROM animal WHERE LOWER(origin) = LOWER(?) "
-            + "AND arrival_time BETWEEN ? AND ? ORDER BY animal_id",
-        origin, toSqlTimestamp(from), toSqlTimestamp(to));
+    return query(SELECT_ANIMAL + "WHERE " + COUNTRY_MATCHES
+            + " AND a.arrival_time BETWEEN ? AND ? ORDER BY a.animal_id",
+        origin, origin, toSqlTimestamp(from), toSqlTimestamp(to));
   }
 
   @Override
   public List<Animal> getBySpeciesAndArrivalTimeRange(AnimalType species, DateTime from,
       DateTime to) throws SQLException
   {
-    return query("SELECT * FROM animal WHERE species = ? "
-            + "AND arrival_time BETWEEN ? AND ? ORDER BY animal_id",
+    return query(SELECT_ANIMAL + "WHERE a.species = ? "
+            + "AND a.arrival_time BETWEEN ? AND ? ORDER BY a.animal_id",
         species.name(), toSqlTimestamp(from), toSqlTimestamp(to));
   }
 
@@ -184,8 +194,8 @@ public class AnimalDAOImpl implements AnimalDAO
     }
   }
 
-  private void setAnimalFields(PreparedStatement statement, int startIndex, Animal animal)
-      throws SQLException
+  private void setAnimalFields(Connection connection, PreparedStatement statement,
+      int startIndex, Animal animal) throws SQLException
   {
     statement.setTimestamp(startIndex, toSqlTimestamp(animal.getRegistrationTime()));
     if (animal.getSpecies() == null)
@@ -196,8 +206,43 @@ public class AnimalDAOImpl implements AnimalDAO
     {
       statement.setString(startIndex + 1, animal.getSpecies().name());
     }
-    statement.setFloat(startIndex + 2, animal.getWeight());
-    statement.setString(startIndex + 3, animal.getOrigin());
+    // Animal uses 0 for "not weighed yet"; the database uses NULL (weight must be > 0).
+    if (animal.getWeight() == 0)
+    {
+      statement.setNull(startIndex + 2, Types.REAL);
+    }
+    else
+    {
+      statement.setFloat(startIndex + 2, animal.getWeight());
+    }
+    statement.setString(startIndex + 3, toCountryCode(connection, animal.getOrigin()));
+  }
+
+  /**
+   * @return the country code for a country name or code, or null if origin is null
+   * @throws IllegalArgumentException if no country matches
+   */
+  private String toCountryCode(Connection connection, String origin) throws SQLException
+  {
+    if (origin == null)
+    {
+      return null;
+    }
+
+    try (PreparedStatement statement = connection.prepareStatement(
+        "SELECT c.code FROM country c WHERE " + COUNTRY_MATCHES))
+    {
+      statement.setString(1, origin.trim());
+      statement.setString(2, origin.trim());
+      try (ResultSet resultSet = statement.executeQuery())
+      {
+        if (!resultSet.next())
+        {
+          throw new IllegalArgumentException("Unknown country: " + origin);
+        }
+        return resultSet.getString("code");
+      }
+    }
   }
 
   private List<Animal> readAnimals(PreparedStatement statement) throws SQLException
@@ -213,8 +258,8 @@ public class AnimalDAOImpl implements AnimalDAO
         animal.setRegistrationTime(toDateTime(resultSet.getTimestamp("registration_time")));
         String species = resultSet.getString("species");
         animal.setSpecies(species == null ? null : AnimalType.valueOf(species));
-        animal.setWeight(resultSet.getFloat("weight"));
-        animal.setOrigin(resultSet.getString("origin"));
+        animal.setWeight(resultSet.getFloat("weight")); // NULL is read as 0
+        animal.setOrigin(resultSet.getString("origin_name"));
         animals.add(animal);
       }
     }

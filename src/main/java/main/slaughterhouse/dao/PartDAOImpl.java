@@ -11,6 +11,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import static main.slaughterhouse.dao.DatabaseConnection.executeInsertReturningId;
+import static main.slaughterhouse.dao.DatabaseConnection.idOrGenerated;
+import static main.slaughterhouse.dao.DatabaseConnection.setIdOrGenerate;
 import static main.slaughterhouse.dao.DatabaseConnection.toDateTime;
 import static main.slaughterhouse.dao.DatabaseConnection.toSqlTimestamp;
 
@@ -23,21 +26,25 @@ public class PartDAOImpl implements PartDAO
     this.database = database;
   }
 
+  /**
+   * Part's id is final, so a generated id is only returned - read the part
+   * again with getById() to get an object with it.
+   */
   @Override
-  public void create(Part part) throws SQLException
+  public int create(Part part) throws SQLException
   {
     String sql = "INSERT INTO part (part_id, animal_id, part_weight, part_type, registration_time) "
-        + "VALUES (?, ?, ?, ?, ?)";
+        + "VALUES (" + idOrGenerated("part", "part_id") + ", ?, ?, ?, ?) RETURNING part_id";
 
     try (Connection connection = database.getConnection();
         PreparedStatement statement = connection.prepareStatement(sql))
     {
-      statement.setInt(1, part.getPartId());
+      setIdOrGenerate(statement, 1, part.getPartId());
       statement.setInt(2, part.getAnimalId());
       statement.setFloat(3, part.getPartWeight());
       statement.setString(4, part.getPartType().name());
       statement.setTimestamp(5, toSqlTimestamp(part.getRegistrationTime()));
-      statement.executeUpdate();
+      return executeInsertReturningId(statement);
     }
   }
 

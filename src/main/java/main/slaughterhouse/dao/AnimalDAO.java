@@ -26,7 +26,7 @@ public interface AnimalDAO extends DAO<Animal>
   List<Animal> getBySpecies(AnimalType species) throws SQLException;
 
   /**
-   * @param origin the country - matched without regard to upper/lower case
+   * @param origin the country's name in any case, e.g. "uruguay", or its code, e.g. "UY"
    */
   List<Animal> getByOrigin(String origin) throws SQLException;
 

@@ -16,11 +16,27 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import static main.slaughterhouse.dao.DatabaseConnection.executeInsertReturningId;
+import static main.slaughterhouse.dao.DatabaseConnection.idOrGenerated;
+import static main.slaughterhouse.dao.DatabaseConnection.setIdOrGenerate;
 import static main.slaughterhouse.dao.DatabaseConnection.toDateTime;
 import static main.slaughterhouse.dao.DatabaseConnection.toSqlTimestamp;
 
+/**
+ * A product is stored in product (shared columns) plus one subtype table:
+ * half_animal_product or repack_product. Destinations are stored once in the
+ * destination table, which gets a new row the first time a name is used.
+ */
 public class ProductDAOImpl implements ProductDAO
 {
+  // Every read goes through this, so the columns look like one flat product row.
+  private static final String SELECT_PRODUCT = "SELECT pr.product_id, pr.product_category, "
+      + "pr.packed_time, d.name AS destination, h.animal_type, r.part_type, r.quantity "
+      + "FROM product pr "
+      + "LEFT JOIN destination d ON d.destination_id = pr.destination_id "
+      + "LEFT JOIN half_animal_product h ON h.product_id = pr.product_id "
+      + "LEFT JOIN repack_product r ON r.product_id = pr.product_id ";
+
   private final DatabaseConnection database;
 
   public ProductDAOImpl(DatabaseConnection database)
@@ -29,29 +45,35 @@ public class ProductDAOImpl implements ProductDAO
   }
 
   /**
-   * Inserts the product and links it to its trays in one transaction.
+   * Inserts the product, its subtype row and its tray links in one transaction.
+   * Product's id is final, so a generated id is only returned.
    */
   @Override
-  public void create(Product product) throws SQLException
+  public int create(Product product) throws SQLException
   {
-    String sql = "INSERT INTO product (product_id, product_category, packed_time, destination, "
-        + "animal_type, part_type, quantity) VALUES (?, ?, ?, ?, ?, ?, ?)";
+    String sql = "INSERT INTO product (product_id, product_category, packed_time, "
+        + "destination_id) VALUES (" + idOrGenerated("product", "product_id") + ", ?, ?, ?) "
+        + "RETURNING product_id";
 
     try (Connection connection = database.getConnection())
     {
       connection.setAutoCommit(false);
       try
       {
+        int productId;
         try (PreparedStatement statement = connection.prepareStatement(sql))
         {
-          statement.setInt(1, product.getProductId());
+          setIdOrGenerate(statement, 1, product.getProductId());
           statement.setString(2, product.getProductCategory().name());
-          setProductFields(statement, 3, product);
-          statement.executeUpdate();
+          statement.setTimestamp(3, toSqlTimestamp(product.getPackedTime()));
+          setDestinationId(connection, statement, 4, product.getDestination());
+          productId = executeInsertReturningId(statement);
         }
 
-        insertTrayLinks(connection, product);
+        insertSubtype(connection, productId, product);
+        insertTrayLinks(connection, productId, product);
         connection.commit();
+        return productId;
       }
       catch (SQLException e)
       {
@@ -62,13 +84,13 @@ public class ProductDAOImpl implements ProductDAO
   }
 
   /**
-   * Updates the product's columns and replaces its tray links.
+   * Updates the product's and its subtype's columns and replaces its tray links.
+   * The category cannot change.
    */
   @Override
   public void update(Product product) throws SQLException
   {
-    String sql = "UPDATE product SET packed_time = ?, destination = ?, animal_type = ?, "
-        + "part_type = ?, quantity = ? WHERE product_id = ?";
+    String sql = "UPDATE product SET packed_time = ?, destination_id = ? WHERE product_id = ?";
 
     try (Connection connection = database.getConnection())
     {
@@ -77,10 +99,13 @@ public class ProductDAOImpl implements ProductDAO
       {
         try (PreparedStatement statement = connection.prepareStatement(sql))
         {
-          setProductFields(statement, 1, product);
-          statement.setInt(6, product.getProductId());
+          statement.setTimestamp(1, toSqlTimestamp(product.getPackedTime()));
+          setDestinationId(connection, statement, 2, product.getDestination());
+          statement.setInt(3, product.getProductId());
           statement.executeUpdate();
         }
+
+        updateSubtype(connection, product);
 
         try (PreparedStatement statement = connection.prepareStatement(
             "DELETE FROM product_tray WHERE product_id = ?"))
@@ -89,7 +114,7 @@ public class ProductDAOImpl implements ProductDAO
           statement.executeUpdate();
         }
 
-        insertTrayLinks(connection, product);
+        insertTrayLinks(connection, product.getProductId(), product);
         connection.commit();
       }
       catch (SQLException e)
@@ -103,7 +128,7 @@ public class ProductDAOImpl implements ProductDAO
   @Override
   public void delete(int productId) throws SQLException
   {
-    // product_tray rows are removed by ON DELETE CASCADE.
+    // product_tray and subtype rows are removed by ON DELETE CASCADE.
     try (Connection connection = database.getConnection();
         PreparedStatement statement = connection.prepareStatement(
             "DELETE FROM product WHERE product_id = ?"))
@@ -118,7 +143,7 @@ public class ProductDAOImpl implements ProductDAO
   {
     try (Connection connection = database.getConnection();
         PreparedStatement statement = connection.prepareStatement(
-            "SELECT * FROM product WHERE product_id = ?"))
+            SELECT_PRODUCT + "WHERE pr.product_id = ?"))
     {
       statement.setInt(1, productId);
       List<Product> products = readProducts(connection, statement);
@@ -130,7 +155,8 @@ public class ProductDAOImpl implements ProductDAO
   public List<Product> getAll() throws SQLException
   {
     try (Connection connection = database.getConnection();
-        PreparedStatement statement = connection.prepareStatement("SELECT * FROM product"))
+        PreparedStatement statement = connection.prepareStatement(
+            SELECT_PRODUCT + "ORDER BY pr.product_id"))
     {
       return readProducts(connection, statement);
     }
@@ -139,10 +165,10 @@ public class ProductDAOImpl implements ProductDAO
   @Override
   public List<Product> getProductsByAnimalId(int animalId) throws SQLException
   {
-    String sql = "SELECT DISTINCT pr.* FROM product pr "
-        + "JOIN product_tray pt ON pt.product_id = pr.product_id "
+    String sql = SELECT_PRODUCT + "WHERE pr.product_id IN ("
+        + "SELECT pt.product_id FROM product_tray pt "
         + "JOIN part p ON p.tray_id = pt.tray_id "
-        + "WHERE p.animal_id = ?";
+        + "WHERE p.animal_id = ?) ORDER BY pr.product_id";
 
     try (Connection connection = database.getConnection();
         PreparedStatement statement = connection.prepareStatement(sql))
@@ -152,25 +178,30 @@ public class ProductDAOImpl implements ProductDAO
     }
   }
 
-  private void setProductFields(PreparedStatement statement, int startIndex, Product product)
+  private void insertSubtype(Connection connection, int productId, Product product)
       throws SQLException
   {
-    statement.setTimestamp(startIndex, toSqlTimestamp(product.getPackedTime()));
-    statement.setString(startIndex + 1, product.getDestination());
-
     if (product instanceof HalfAnimalProduct)
     {
-      HalfAnimalProduct half = (HalfAnimalProduct) product;
-      statement.setString(startIndex + 2, half.getAnimalType().name());
-      statement.setNull(startIndex + 3, Types.VARCHAR);
-      statement.setNull(startIndex + 4, Types.INTEGER);
+      try (PreparedStatement statement = connection.prepareStatement(
+          "INSERT INTO half_animal_product (product_id, animal_type) VALUES (?, ?)"))
+      {
+        statement.setInt(1, productId);
+        statement.setString(2, ((HalfAnimalProduct) product).getAnimalType().name());
+        statement.executeUpdate();
+      }
     }
     else if (product instanceof RepackProduct)
     {
       RepackProduct repack = (RepackProduct) product;
-      statement.setNull(startIndex + 2, Types.VARCHAR);
-      statement.setString(startIndex + 3, repack.getPartType().name());
-      statement.setInt(startIndex + 4, repack.getQuantity());
+      try (PreparedStatement statement = connection.prepareStatement(
+          "INSERT INTO repack_product (product_id, part_type, quantity) VALUES (?, ?, ?)"))
+      {
+        statement.setInt(1, productId);
+        statement.setString(2, repack.getPartType().name());
+        statement.setInt(3, repack.getQuantity());
+        statement.executeUpdate();
+      }
     }
     else
     {
@@ -178,14 +209,72 @@ public class ProductDAOImpl implements ProductDAO
     }
   }
 
-  private void insertTrayLinks(Connection connection, Product product) throws SQLException
+  private void updateSubtype(Connection connection, Product product) throws SQLException
+  {
+    if (product instanceof HalfAnimalProduct)
+    {
+      try (PreparedStatement statement = connection.prepareStatement(
+          "UPDATE half_animal_product SET animal_type = ? WHERE product_id = ?"))
+      {
+        statement.setString(1, ((HalfAnimalProduct) product).getAnimalType().name());
+        statement.setInt(2, product.getProductId());
+        statement.executeUpdate();
+      }
+    }
+    else if (product instanceof RepackProduct)
+    {
+      RepackProduct repack = (RepackProduct) product;
+      try (PreparedStatement statement = connection.prepareStatement(
+          "UPDATE repack_product SET part_type = ?, quantity = ? WHERE product_id = ?"))
+      {
+        statement.setString(1, repack.getPartType().name());
+        statement.setInt(2, repack.getQuantity());
+        statement.setInt(3, repack.getProductId());
+        statement.executeUpdate();
+      }
+    }
+    else
+    {
+      throw new IllegalArgumentException("Unknown product type: " + product.getClass());
+    }
+  }
+
+  /**
+   * Sets the id of the destination with that name, creating the destination
+   * first if it is new. A null name sets NULL.
+   */
+  private void setDestinationId(Connection connection, PreparedStatement statement, int index,
+      String destination) throws SQLException
+  {
+    if (destination == null)
+    {
+      statement.setNull(index, Types.INTEGER);
+      return;
+    }
+
+    // DO UPDATE (not DO NOTHING) so RETURNING also gives the id of an existing row.
+    try (PreparedStatement upsert = connection.prepareStatement(
+        "INSERT INTO destination (name) VALUES (?) "
+            + "ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING destination_id"))
+    {
+      upsert.setString(1, destination);
+      try (ResultSet resultSet = upsert.executeQuery())
+      {
+        resultSet.next();
+        statement.setInt(index, resultSet.getInt("destination_id"));
+      }
+    }
+  }
+
+  private void insertTrayLinks(Connection connection, int productId, Product product)
+      throws SQLException
   {
     try (PreparedStatement statement = connection.prepareStatement(
         "INSERT INTO product_tray (product_id, tray_id) VALUES (?, ?)"))
     {
       for (int trayId : product.getTrayIds())
       {
-        statement.setInt(1, product.getProductId());
+        statement.setInt(1, productId);
         statement.setInt(2, trayId);
         statement.addBatch();
       }
