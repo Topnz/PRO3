@@ -16,14 +16,17 @@ import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
       return new AnimalModel(animal.getAnimalId(), animal.getArrivalTime(),
           animal.getSpecies(), animal.getRegistrationTime(),
           animal.getWeight(), animal.getOrigin()
-          .add(linkTo(
-              methodOn(AnimalController.class).getAnimalId(animal.getAnimalId())).withSelfRel())
-          .add(linkTo(methodOn(AnimalController.class).getArrivalTime()).withRel(
-              "cities"))
-          .add(linkTo(methodOn(CountryController.class).getCountry(
-              animal.getCountry().getCode())).withRel("country"));
+          .add(linkTo(methodOn(AnimalController.class)
+              .findAnimalById(animal.getAnimalId())).withSelfRel())
+
+          .add(linkTo(methodOn(AnimalController.class)
+              .findAll(0, 20)).withRel("animals"))
+
+          .add(linkTo(methodOn(AnimalController.class)
+              .findByOrigin(animal.getOrigin())).withRel("same-origin"))
+
+          .add(linkTo(methodOn(AnimalController.class)
+              .findBySpecies(animal.getSpecies().toString())).withRel("same-species"));
 
     }
   }
-
-}
