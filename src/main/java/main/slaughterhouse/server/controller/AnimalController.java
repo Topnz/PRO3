@@ -2,6 +2,8 @@ package main.slaughterhouse.server.controller;
 
 import main.slaughterhouse.domain.Animal;
 import main.slaughterhouse.server.service.AnimalService;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 
 public class AnimalController
@@ -20,6 +22,8 @@ public class AnimalController
   {
     return animalService.findAll(page, size);
   }
+
+
 
   @GetMapping("/animals")
   public synchronized ResponseEntity<Animal[]> findAll()
