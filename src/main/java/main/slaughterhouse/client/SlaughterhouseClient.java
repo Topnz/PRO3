@@ -3,9 +3,14 @@ package main.slaughterhouse.client;
 import main.slaughterhouse.domain.Animal;
 import main.dto.DTOFactory;
 
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.google.protobuf.Empty;
+import com.google.protobuf.Timestamp;
 import com.google.type.DateTime;
 import io.grpc.StatusRuntimeException;
 import main.dto.DTOFactory;
@@ -19,9 +24,23 @@ import slaughterhouse.*;
 
 public class SlaughterhouseClient
 {
+  /**
+   * Without arguments: looks up a product's animals, an animal's products and
+   * the recall history. With {@code recall <animalId> [reason]}: recalls every
+   * product the animal went into.
+   */
   public static void main(String[] args)
   {
-    new SlaughterhouseClient().run();
+    SlaughterhouseClient client = new SlaughterhouseClient();
+    if (args.length >= 2 && args[0].equals("recall"))
+    {
+      String reason = args.length > 2 ? String.join(" ", List.of(args).subList(2, args.length)) : "";
+      client.runRecall(Integer.parseInt(args[1]), reason);
+    }
+    else
+    {
+      client.run();
+    }
   }
 
   private ManagedChannel managedChannel = ManagedChannelBuilder
@@ -50,15 +69,42 @@ public class SlaughterhouseClient
       System.out.println();
 
       System.out.println("Products with animal #" + animalId + ":");
-      for (ProductResponse p : reportProducts(animalId))
-      {
-        System.out.println("  Product #" + p.getProductId() + " " + p.getProductType()
-            + " -> " + p.getDestination() + ", trays " + p.getTrayIdsList());
-      }
+      printProducts(reportProducts(animalId));
+
+      System.out.println();
+
+      System.out.println("Recall history:");
+      printProducts(getRecalledProducts());
     }
     finally
     {
       managedChannel.shutdown();
+    }
+  }
+
+  public void runRecall(int animalId, String reason)
+  {
+    try
+    {
+      System.out.println("Recalled products with animal #" + animalId + ":");
+      printProducts(recallProducts(animalId, reason));
+    }
+    finally
+    {
+      managedChannel.shutdown();
+    }
+  }
+
+  private static void printProducts(List<ProductResponse> products)
+  {
+    for (ProductResponse p : products)
+    {
+      String recall = p.getRecalled()
+          ? "  RECALLED " + format(p.getRecalledTime())
+              + (p.getRecallReason().isEmpty() ? "" : " (" + p.getRecallReason() + ")")
+          : "";
+      System.out.println("  Product #" + p.getProductId() + " " + p.getProductType()
+          + " -> " + p.getDestination() + ", trays " + p.getTrayIdsList() + recall);
     }
   }
 
@@ -132,6 +178,39 @@ public class SlaughterhouseClient
       System.err.println("reportProduct failed!: " + ex.getStatus());
       return new ArrayList<>();
     }
+  }
+
+  private List<ProductResponse> recallProducts(int animalId, String reason)
+  {
+    try
+    {
+      return stub.recallProducts(DTOFactory.createRecallProductsRequest(animalId, reason))
+          .getProductsList();
+    }
+    catch (StatusRuntimeException ex)
+    {
+      System.err.println("recallProducts failed!: " + ex.getStatus());
+      return new ArrayList<>();
+    }
+  }
+
+  private List<ProductResponse> getRecalledProducts()
+  {
+    try
+    {
+      return stub.getRecalledProducts(Empty.getDefaultInstance()).getProductsList();
+    }
+    catch (StatusRuntimeException ex)
+    {
+      System.err.println("getRecalledProducts failed!: " + ex.getStatus());
+      return new ArrayList<>();
+    }
+  }
+
+  private static String format(Timestamp timestamp)
+  {
+    return DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneOffset.UTC)
+        .format(Instant.ofEpochSecond(timestamp.getSeconds()));
   }
 
   private static String format(DateTime dt)

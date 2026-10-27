@@ -1,6 +1,7 @@
 syntax = "proto3";
 option java_multiple_files = true;
 
+import "google/protobuf/empty.proto";
 import "google/protobuf/timestamp.proto";
 
 package slaughterhouse;
@@ -56,6 +57,15 @@ message ProductResponse
   google.protobuf.Timestamp packedTime = 3;
   string destination = 4;
   repeated int32 trayIds = 5;
+  bool recalled = 6;
+  google.protobuf.Timestamp recalledTime = 7; // only set when recalled
+  string recallReason = 8;                    // "" when none was given
+}
+
+message RecallProductsRequest
+{
+  int32 animalId = 1;
+  string reason = 2;
 }
 
 service SlaughterhouseService
@@ -63,6 +73,12 @@ service SlaughterhouseService
   rpc getAnimal( AnimalRequest ) returns ( AnimalResponse );
   rpc getProduct( ProductRequest ) returns ( ProductResponse );
 
+  // Read only: which animals a product came from / which products an animal went into.
   rpc recallAnimal( ProductRequest ) returns ( RecallAnimalResponse );
   rpc reportProduct( AnimalRequest ) returns ( RecallProductsResponse );
+
+  // Marks every product from the animal as recalled (nothing is deleted) and returns them.
+  rpc recallProducts( RecallProductsRequest ) returns ( RecallProductsResponse );
+  // Recall history: every recalled product, the most recently recalled first.
+  rpc getRecalledProducts( google.protobuf.Empty ) returns ( RecallProductsResponse );
 }

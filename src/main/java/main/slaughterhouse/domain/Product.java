@@ -12,6 +12,9 @@ public abstract class Product
   private DateTime packedTime;
   private String destination;
   private final ArrayList<Integer> trayIds;
+  // Null until the product is recalled. A recalled product is kept, never deleted.
+  private DateTime recalledAt;
+  private String recallReason;
 
   protected Product(int productId)
   {
@@ -52,6 +55,40 @@ public abstract class Product
   public void setTrayId(int trayId)
   {
     trayIds.add(trayId);
+  }
+
+  public boolean isRecalled()
+  {
+    return recalledAt != null;
+  }
+
+  public DateTime getRecalledAt()
+  {
+    return recalledAt;
+  }
+
+  public String getRecallReason()
+  {
+    return recallReason;
+  }
+
+  /**
+   * Marks the product as recalled. A product can only be recalled once.
+   *
+   * @param reason why it was recalled - may be null
+   */
+  public void recall(DateTime recalledAt, String reason)
+  {
+    if (recalledAt == null)
+    {
+      throw new IllegalArgumentException("recalledAt cannot be null");
+    }
+    if (isRecalled())
+    {
+      throw new IllegalStateException("Product " + productId + " has already been recalled");
+    }
+    this.recalledAt = recalledAt;
+    this.recallReason = reason;
   }
 
   public abstract ProductCategory getProductCategory();

@@ -1,5 +1,8 @@
 package main.slaughterhouse.server;
 
+import com.google.protobuf.Duration;
+import com.google.protobuf.Empty;
+import com.google.type.DateTime;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import main.dto.DTOFactory;
@@ -9,6 +12,8 @@ import main.slaughterhouse.domain.*;
 import slaughterhouse.*;
 
 import java.sql.SQLException;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.*;
 
 public class SlaughterhouseImpl
@@ -101,6 +106,63 @@ public class SlaughterhouseImpl
     {
       sendDatabaseError(e, responseObserver);
     }
+  }
+
+  /**
+   * Recalls every product the animal went into. The products are marked, not
+   * deleted, so the recall can still be traced afterwards.
+   */
+  @Override
+  public void recallProducts(RecallProductsRequest request,
+      StreamObserver<RecallProductsResponse> responseObserver)
+  {
+    try
+    {
+      Animal animal = requireFound(animalDAO.getById(request.getAnimalId()),
+          "No animal with id " + request.getAnimalId(), responseObserver);
+      if (animal == null) return;
+
+      String reason = request.getReason().isBlank() ? null : request.getReason().trim();
+      List<Product> products = productDAO.recallProductsByAnimalId(
+          animal.getAnimalId(), now(), reason);
+
+      responseObserver.onNext(DTOFactory.createRecallProductsResponse(products));
+      responseObserver.onCompleted();
+    }
+    catch (SQLException e)
+    {
+      sendDatabaseError(e, responseObserver);
+    }
+  }
+
+  @Override
+  public void getRecalledProducts(Empty request,
+      StreamObserver<RecallProductsResponse> responseObserver)
+  {
+    try
+    {
+      responseObserver.onNext(
+          DTOFactory.createRecallProductsResponse(productDAO.getRecalled()));
+      responseObserver.onCompleted();
+    }
+    catch (SQLException e)
+    {
+      sendDatabaseError(e, responseObserver);
+    }
+  }
+
+  private static DateTime now()
+  {
+    OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+    return DateTime.newBuilder()
+        .setYear(now.getYear())
+        .setMonth(now.getMonthValue())
+        .setDay(now.getDayOfMonth())
+        .setHours(now.getHour())
+        .setMinutes(now.getMinute())
+        .setSeconds(now.getSecond())
+        .setUtcOffset(Duration.newBuilder().setSeconds(0).build())
+        .build();
   }
 
   private <T> T requireFound(Optional<T> optional, String notFoundMessage,

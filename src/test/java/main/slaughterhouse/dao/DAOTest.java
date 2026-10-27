@@ -357,8 +357,108 @@ class DAOTest
   @Test
   void recallFindsAnimalsInProductAndProductsFromAnimal() throws SQLException
   {
-    // Animal 1 -> part 1 -> tray 1 -> product 1
-    // Animal 2 -> part 2 -> tray 2 -> product 1 and product 2
+    createRecallChain();
+
+    assertEquals(List.of(ANIMAL_1, ANIMAL_2),
+        ids(animalDAO.getAnimalsByProductId(PRODUCT_1), Animal::getAnimalId));
+    assertEquals(List.of(ANIMAL_2),
+        ids(animalDAO.getAnimalsByProductId(PRODUCT_2), Animal::getAnimalId));
+
+    assertEquals(List.of(PRODUCT_1),
+        ids(productDAO.getProductsByAnimalId(ANIMAL_1), Product::getProductId));
+    assertEquals(List.of(PRODUCT_1, PRODUCT_2),
+        ids(productDAO.getProductsByAnimalId(ANIMAL_2), Product::getProductId));
+  }
+
+  @Test
+  void productIsRecalledAndKept() throws SQLException
+  {
+    createRecallChain();
+    DateTime recalledAt = dateTime(2026, 10, 1, 12, 0);
+
+    assertTrue(productDAO.recall(PRODUCT_2, recalledAt, "Salmonella"));
+
+    Product fetched = productDAO.getById(PRODUCT_2).orElseThrow();
+    assertTrue(fetched.isRecalled());
+    assertEquals(recalledAt, fetched.getRecalledAt());
+    assertEquals("Salmonella", fetched.getRecallReason());
+    assertFalse(productDAO.getById(PRODUCT_1).orElseThrow().isRecalled());
+    assertTrue(ids(productDAO.getRecalled(), Product::getProductId).contains(PRODUCT_2));
+  }
+
+  @Test
+  void secondRecallKeepsTheFirst() throws SQLException
+  {
+    createRecallChain();
+    DateTime first = dateTime(2026, 10, 1, 12, 0);
+    productDAO.recall(PRODUCT_2, first, "Salmonella");
+
+    assertFalse(productDAO.recall(PRODUCT_2, dateTime(2026, 10, 2, 12, 0), "Again"));
+
+    Product fetched = productDAO.getById(PRODUCT_2).orElseThrow();
+    assertEquals(first, fetched.getRecalledAt());
+    assertEquals("Salmonella", fetched.getRecallReason());
+  }
+
+  @Test
+  void recallByAnimalRecallsOnlyItsProducts() throws SQLException
+  {
+    createRecallChain();
+    DateTime recalledAt = dateTime(2026, 10, 1, 12, 0);
+
+    List<Product> recalled = productDAO.recallProductsByAnimalId(ANIMAL_1, recalledAt, null);
+
+    assertEquals(List.of(PRODUCT_1), ids(recalled, Product::getProductId));
+    assertTrue(recalled.get(0).isRecalled());
+    assertNull(recalled.get(0).getRecallReason());
+    assertTrue(productDAO.getById(PRODUCT_1).orElseThrow().isRecalled());
+    assertFalse(productDAO.getById(PRODUCT_2).orElseThrow().isRecalled());
+  }
+
+  @Test
+  void recalledProductCannotBeDeletedOrChanged() throws SQLException
+  {
+    createRecallChain();
+    productDAO.recall(PRODUCT_2, dateTime(2026, 10, 1, 12, 0), "Salmonella");
+
+    assertRecallLocked(() -> productDAO.delete(PRODUCT_2));
+
+    Product changed = productDAO.getById(PRODUCT_2).orElseThrow();
+    changed.setDestination("Somewhere else");
+    assertRecallLocked(() -> productDAO.update(changed));
+
+    assertEquals("Netto Aarhus", productDAO.getById(PRODUCT_2).orElseThrow().getDestination());
+  }
+
+  @Test
+  void partInRecalledProductCannotBeDeletedOrMoved() throws SQLException
+  {
+    createRecallChain();
+    productDAO.recall(PRODUCT_2, dateTime(2026, 10, 1, 12, 0), "Salmonella");
+
+    // Part 2 lies in tray 2, which is packed into the recalled product 2.
+    assertRecallLocked(() -> partDAO.delete(PART_2));
+    assertRecallLocked(() -> trayDAO.removePartFromTray(TRAY_2, PART_2));
+
+    // Part 1 is only in product 1, which is not recalled.
+    trayDAO.removePartFromTray(TRAY_1, PART_1);
+  }
+
+  @Test
+  void recallBeforePackingIsRejected() throws SQLException
+  {
+    createRecallChain(); // packed 2026-09-28 15:30
+
+    assertThrows(SQLException.class,
+        () -> productDAO.recall(PRODUCT_1, dateTime(2026, 9, 28, 15, 0), null));
+  }
+
+  /**
+   * Animal 1 -> part 1 -> tray 1 -> product 1
+   * Animal 2 -> part 2 -> tray 2 -> product 1 and product 2
+   */
+  private void createRecallChain() throws SQLException
+  {
     animalDAO.create(createAnimal(ANIMAL_1, AnimalType.PIG, 105.5f));
     animalDAO.create(createAnimal(ANIMAL_2, AnimalType.PIG, 98f));
     partDAO.create(new Part(PART_1, ANIMAL_1, 12.5f, PartType.PORK_HAM, null));
@@ -374,20 +474,19 @@ class DAOTest
     RepackProduct product1 = new RepackProduct(PRODUCT_1, PartType.PORK_HAM, 2);
     product1.setTrayId(TRAY_1);
     product1.setTrayId(TRAY_2);
+    product1.setPackedTime(dateTime(2026, 9, 28, 15, 30));
     productDAO.create(product1);
     RepackProduct product2 = new RepackProduct(PRODUCT_2, PartType.PORK_HAM, 1);
     product2.setTrayId(TRAY_2);
+    product2.setPackedTime(dateTime(2026, 9, 28, 15, 30));
+    product2.setDestination("Netto Aarhus");
     productDAO.create(product2);
+  }
 
-    assertEquals(List.of(ANIMAL_1, ANIMAL_2),
-        ids(animalDAO.getAnimalsByProductId(PRODUCT_1), Animal::getAnimalId));
-    assertEquals(List.of(ANIMAL_2),
-        ids(animalDAO.getAnimalsByProductId(PRODUCT_2), Animal::getAnimalId));
-
-    assertEquals(List.of(PRODUCT_1),
-        ids(productDAO.getProductsByAnimalId(ANIMAL_1), Product::getProductId));
-    assertEquals(List.of(PRODUCT_1, PRODUCT_2),
-        ids(productDAO.getProductsByAnimalId(ANIMAL_2), Product::getProductId));
+  private static void assertRecallLocked(org.junit.jupiter.api.function.Executable action)
+  {
+    SQLException e = assertThrows(SQLException.class, action);
+    assertEquals("23001", e.getSQLState());
   }
 
   // ------------------------------------------------ Generated ids and CHECK
@@ -500,6 +599,8 @@ class DAOTest
     assertEquals(expected.getProductCategory(), actual.getProductCategory());
     assertEquals(expected.getPackedTime(), actual.getPackedTime());
     assertEquals(expected.getDestination(), actual.getDestination());
+    assertEquals(expected.getRecalledAt(), actual.getRecalledAt());
+    assertEquals(expected.getRecallReason(), actual.getRecallReason());
     assertEquals(expected.getTrayIds().stream().sorted().collect(Collectors.toList()),
         actual.getTrayIds().stream().sorted().collect(Collectors.toList()));
   }
@@ -512,11 +613,14 @@ class DAOTest
 
 
 
+  // Recalled products are locked, so the clean-up switches the lock off (see schema.sql).
   private static void deleteTestRows() throws SQLException
   {
     try (Connection connection = database.getConnection();
         Statement statement = connection.createStatement())
     {
+      connection.setAutoCommit(false);
+      statement.execute("SET LOCAL slaughterhouse.maintenance = 'on'");
       String range = " BETWEEN " + BASE_ID + " AND " + (BASE_ID + 999);
       statement.executeUpdate("DELETE FROM product_tray WHERE product_id" + range
           + " OR tray_id" + range);
@@ -525,6 +629,7 @@ class DAOTest
           + " OR animal_id" + range);
       statement.executeUpdate("DELETE FROM tray WHERE tray_id" + range);
       statement.executeUpdate("DELETE FROM animal WHERE animal_id" + range);
+      connection.commit();
     }
   }
 }

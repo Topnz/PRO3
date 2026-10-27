@@ -1,5 +1,6 @@
 package main.slaughterhouse.dao;
 
+import com.google.type.DateTime;
 import main.slaughterhouse.domain.AnimalType;
 import main.slaughterhouse.domain.HalfAnimalProduct;
 import main.slaughterhouse.domain.PartType;
@@ -11,6 +12,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,12 +28,16 @@ import static main.slaughterhouse.dao.DatabaseConnection.toSqlTimestamp;
  * A product is stored in product (shared columns) plus one subtype table:
  * half_animal_product or repack_product. Destinations are stored once in the
  * destination table, which gets a new row the first time a name is used.
+ * <p>
+ * A recalled product is locked by the database: changing or deleting it, its
+ * tray links or the parts in its trays fails with SQLState 23001.
  */
 public class ProductDAOImpl implements ProductDAO
 {
   // Every read goes through this, so the columns look like one flat product row.
   private static final String SELECT_PRODUCT = "SELECT pr.product_id, pr.product_category, "
-      + "pr.packed_time, d.name AS destination, h.animal_type, r.part_type, r.quantity "
+      + "pr.packed_time, pr.recalled_at, pr.recall_reason, d.name AS destination, "
+      + "h.animal_type, r.part_type, r.quantity "
       + "FROM product pr "
       + "LEFT JOIN destination d ON d.destination_id = pr.destination_id "
       + "LEFT JOIN half_animal_product h ON h.product_id = pr.product_id "
@@ -52,8 +58,8 @@ public class ProductDAOImpl implements ProductDAO
   public int create(Product product) throws SQLException
   {
     String sql = "INSERT INTO product (product_id, product_category, packed_time, "
-        + "destination_id) VALUES (" + idOrGenerated("product", "product_id") + ", ?, ?, ?) "
-        + "RETURNING product_id";
+        + "destination_id, recalled_at, recall_reason) VALUES ("
+        + idOrGenerated("product", "product_id") + ", ?, ?, ?, ?, ?) RETURNING product_id";
 
     try (Connection connection = database.getConnection())
     {
@@ -67,6 +73,8 @@ public class ProductDAOImpl implements ProductDAO
           statement.setString(2, product.getProductCategory().name());
           statement.setTimestamp(3, toSqlTimestamp(product.getPackedTime()));
           setDestinationId(connection, statement, 4, product.getDestination());
+          statement.setTimestamp(5, toSqlTimestamp(product.getRecalledAt()));
+          statement.setString(6, product.getRecallReason());
           productId = executeInsertReturningId(statement);
         }
 
@@ -90,7 +98,8 @@ public class ProductDAOImpl implements ProductDAO
   @Override
   public void update(Product product) throws SQLException
   {
-    String sql = "UPDATE product SET packed_time = ?, destination_id = ? WHERE product_id = ?";
+    String sql = "UPDATE product SET packed_time = ?, destination_id = ?, recalled_at = ?, "
+        + "recall_reason = ? WHERE product_id = ?";
 
     try (Connection connection = database.getConnection())
     {
@@ -101,7 +110,9 @@ public class ProductDAOImpl implements ProductDAO
         {
           statement.setTimestamp(1, toSqlTimestamp(product.getPackedTime()));
           setDestinationId(connection, statement, 2, product.getDestination());
-          statement.setInt(3, product.getProductId());
+          statement.setTimestamp(3, toSqlTimestamp(product.getRecalledAt()));
+          statement.setString(4, product.getRecallReason());
+          statement.setInt(5, product.getProductId());
           statement.executeUpdate();
         }
 
@@ -174,6 +185,75 @@ public class ProductDAOImpl implements ProductDAO
         PreparedStatement statement = connection.prepareStatement(sql))
     {
       statement.setInt(1, animalId);
+      return readProducts(connection, statement);
+    }
+  }
+
+  @Override
+  public boolean recall(int productId, DateTime recalledAt, String reason) throws SQLException
+  {
+    try (Connection connection = database.getConnection();
+        PreparedStatement statement = connection.prepareStatement(
+            "UPDATE product SET recalled_at = ?, recall_reason = ? "
+                + "WHERE product_id = ? AND recalled_at IS NULL"))
+    {
+      statement.setTimestamp(1, toSqlTimestamp(recalledAt));
+      statement.setString(2, reason);
+      statement.setInt(3, productId);
+      return statement.executeUpdate() == 1;
+    }
+  }
+
+  @Override
+  public List<Product> recallProductsByAnimalId(int animalId, DateTime recalledAt, String reason)
+      throws SQLException
+  {
+    String productsFromAnimal = "SELECT pt.product_id FROM product_tray pt "
+        + "JOIN part p ON p.tray_id = pt.tray_id WHERE p.animal_id = ?";
+
+    try (Connection connection = database.getConnection())
+    {
+      connection.setAutoCommit(false);
+      try
+      {
+        try (PreparedStatement statement = connection.prepareStatement(
+            "UPDATE product SET recalled_at = ?, recall_reason = ? "
+                + "WHERE recalled_at IS NULL AND product_id IN (" + productsFromAnimal + ")"))
+        {
+          statement.setTimestamp(1, toSqlTimestamp(recalledAt));
+          statement.setString(2, reason);
+          statement.setInt(3, animalId);
+          statement.executeUpdate();
+        }
+
+        List<Product> products;
+        try (PreparedStatement statement = connection.prepareStatement(
+            SELECT_PRODUCT + "WHERE pr.product_id IN (" + productsFromAnimal + ") "
+                + "ORDER BY pr.product_id"))
+        {
+          statement.setInt(1, animalId);
+          products = readProducts(connection, statement);
+        }
+
+        connection.commit();
+        return products;
+      }
+      catch (SQLException e)
+      {
+        connection.rollback();
+        throw e;
+      }
+    }
+  }
+
+  @Override
+  public List<Product> getRecalled() throws SQLException
+  {
+    try (Connection connection = database.getConnection();
+        PreparedStatement statement = connection.prepareStatement(
+            SELECT_PRODUCT + "WHERE pr.recalled_at IS NOT NULL "
+                + "ORDER BY pr.recalled_at DESC, pr.product_id"))
+    {
       return readProducts(connection, statement);
     }
   }
@@ -311,6 +391,11 @@ public class ProductDAOImpl implements ProductDAO
 
         product.setPackedTime(toDateTime(resultSet.getTimestamp("packed_time")));
         product.setDestination(resultSet.getString("destination"));
+        Timestamp recalledAt = resultSet.getTimestamp("recalled_at");
+        if (recalledAt != null)
+        {
+          product.recall(toDateTime(recalledAt), resultSet.getString("recall_reason"));
+        }
         products.add(product);
       }
     }

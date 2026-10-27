@@ -13,6 +13,7 @@ import slaughterhouse.ProductRequest;
 import slaughterhouse.ProductResponse;
 import slaughterhouse.ProductType;
 import slaughterhouse.RecallAnimalResponse;
+import slaughterhouse.RecallProductsRequest;
 import slaughterhouse.RecallProductsResponse;
 
 import java.time.Instant;
@@ -65,12 +66,31 @@ public class DTOFactory
 
   public static ProductResponse createProductResponse(Product product)
   {
-    return ProductResponse.newBuilder()
+    // Proto fields cannot be null - unknown values are left unset or sent as "".
+    ProductResponse.Builder builder = ProductResponse.newBuilder()
         .setProductId(product.getProductId())
         .setProductType(toProtoProductType(product))
-        .setPackedTime(toTimestamp(product.getPackedTime()))
-        .setDestination(product.getDestination())
+        .setDestination(product.getDestination() == null ? "" : product.getDestination())
         .addAllTrayIds(product.getTrayIds())
+        .setRecalled(product.isRecalled())
+        .setRecallReason(product.getRecallReason() == null ? "" : product.getRecallReason());
+
+    if (product.getPackedTime() != null)
+    {
+      builder.setPackedTime(toTimestamp(product.getPackedTime()));
+    }
+    if (product.isRecalled())
+    {
+      builder.setRecalledTime(toTimestamp(product.getRecalledAt()));
+    }
+    return builder.build();
+  }
+
+  public static RecallProductsRequest createRecallProductsRequest(int animalId, String reason)
+  {
+    return RecallProductsRequest.newBuilder()
+        .setAnimalId(animalId)
+        .setReason(reason == null ? "" : reason)
         .build();
   }
 

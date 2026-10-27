@@ -24,6 +24,8 @@ import java.util.Random;
  * <p>
  * The data forms a full chain: animal -> parts -> trays -> products, so recall
  * queries (animals in a product, products from an animal) return something.
+ * A few products are recalled - every product from one sick animal, plus one
+ * single product - so the recall history is not empty either.
  */
 public class DataSeeder
 {
@@ -63,6 +65,7 @@ public class DataSeeder
   private int nextPartId = FIRST_PART_ID;
   private int nextTrayId = FIRST_TRAY_ID;
   private int nextProductId = FIRST_PRODUCT_ID;
+  private LocalDateTime lastPacked;
 
   public DataSeeder(DatabaseConnection database)
   {
@@ -118,9 +121,12 @@ public class DataSeeder
     System.out.println("Packing products...");
     int products = createProducts(trays, start.plusDays(1));
 
+    System.out.println("Recalling products...");
+    int recalled = recallProducts(registered);
+
     System.out.println("Done: " + animals.size() + " animals, "
         + (nextPartId - FIRST_PART_ID) + " parts, " + trays.size() + " trays, "
-        + products + " products.");
+        + products + " products (" + recalled + " recalled).");
   }
 
   // --------------------------------------------------------------- Animals
@@ -389,6 +395,52 @@ public class DataSeeder
       }
     }
 
+    lastPacked = packed;
+    return count;
+  }
+
+  // --------------------------------------------------------------- Recalls
+
+  /**
+   * Recalls every product from the first animal that went into a product
+   * (as if it was found sick), and one more product on its own. Recall times
+   * come after all packing.
+   *
+   * @return the number of recalled products
+   */
+  private int recallProducts(List<Animal> registered) throws SQLException
+  {
+    LocalDateTime recallTime = lastPacked.plusHours(6);
+    int count = 0;
+
+    for (Animal animal : registered)
+    {
+      if (!productDAO.getProductsByAnimalId(animal.getAnimalId()).isEmpty())
+      {
+        List<Product> recalled = productDAO.recallProductsByAnimalId(animal.getAnimalId(),
+            dateTime(recallTime), "Salmonella found in animal #" + animal.getAnimalId());
+        count += recalled.size();
+        System.out.println("  animal " + animal.getAnimalId() + " -> "
+            + recalled.size() + " products recalled");
+        break;
+      }
+    }
+
+    // One product recalled on its own: the newest product not recalled yet.
+    List<Product> all = productDAO.getAll();
+    for (int i = all.size() - 1; i >= 0; i--)
+    {
+      Product product = all.get(i);
+      if (!product.isRecalled() && product.getProductId() >= FIRST_PRODUCT_ID)
+      {
+        productDAO.recall(product.getProductId(), dateTime(recallTime.plusDays(1)),
+            "Packaging damaged in transport to " + product.getDestination());
+        count++;
+        System.out.println("  product " + product.getProductId() + " recalled");
+        break;
+      }
+    }
+
     return count;
   }
 
@@ -432,11 +484,17 @@ public class DataSeeder
         time.getHours(), time.getMinutes());
   }
 
+  /**
+   * Recalled products are locked by the database, so the delete runs in one
+   * transaction with the recall lock switched off (see schema.sql).
+   */
   private void deleteSeedRows() throws SQLException
   {
     try (Connection connection = database.getConnection();
         Statement statement = connection.createStatement())
     {
+      connection.setAutoCommit(false);
+      statement.execute("SET LOCAL slaughterhouse.maintenance = 'on'");
       String range = " BETWEEN " + SEED_BASE + " AND " + SEED_END;
       statement.executeUpdate("DELETE FROM product_tray WHERE product_id" + range
           + " OR tray_id" + range);
@@ -445,6 +503,7 @@ public class DataSeeder
           + " OR animal_id" + range);
       statement.executeUpdate("DELETE FROM tray WHERE tray_id" + range);
       statement.executeUpdate("DELETE FROM animal WHERE animal_id" + range);
+      connection.commit();
     }
   }
 }
