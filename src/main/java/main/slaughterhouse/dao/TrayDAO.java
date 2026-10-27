@@ -14,5 +14,14 @@ public interface TrayDAO extends DAO<Tray>
 
   void addPartToTray(int trayId, int partId) throws SQLException;
 
+  /**
+   * Puts the part on the tray only if the tray's total weight stays within its
+   * max weight. The tray row is locked while checking, so two parts put on the
+   * same tray at the same time cannot both squeeze in.
+   *
+   * @return true if the part was put on the tray, false if it did not fit
+   */
+  boolean addPartToTrayIfItFits(int trayId, int partId) throws SQLException;
+
   void removePartFromTray(int trayId, int partId) throws SQLException;
 }

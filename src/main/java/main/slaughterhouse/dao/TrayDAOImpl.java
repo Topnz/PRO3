@@ -152,6 +152,51 @@ public class TrayDAOImpl implements TrayDAO
   }
 
   @Override
+  public boolean addPartToTrayIfItFits(int trayId, int partId) throws SQLException
+  {
+    try (Connection connection = database.getConnection())
+    {
+      connection.setAutoCommit(false);
+      try
+      {
+        boolean fits;
+        // FOR UPDATE on the tray row makes concurrent calls for the same tray wait.
+        try (PreparedStatement statement = connection.prepareStatement(
+            "SELECT t.max_weight >= "
+                + "(SELECT COALESCE(SUM(p.part_weight), 0) FROM part p "
+                + "WHERE p.tray_id = t.tray_id AND p.part_id <> ?) "
+                + "+ (SELECT part_weight FROM part WHERE part_id = ?) AS fits "
+                + "FROM tray t WHERE t.tray_id = ? FOR UPDATE"))
+        {
+          statement.setInt(1, partId);
+          statement.setInt(2, partId);
+          statement.setInt(3, trayId);
+          try (ResultSet resultSet = statement.executeQuery())
+          {
+            if (!resultSet.next())
+            {
+              throw new SQLException("No tray with id " + trayId);
+            }
+            fits = resultSet.getBoolean("fits");
+          }
+        }
+
+        if (fits)
+        {
+          setPartTray(connection, partId, trayId);
+        }
+        connection.commit();
+        return fits;
+      }
+      catch (SQLException e)
+      {
+        connection.rollback();
+        throw e;
+      }
+    }
+  }
+
+  @Override
   public void removePartFromTray(int trayId, int partId) throws SQLException
   {
     try (Connection connection = database.getConnection();

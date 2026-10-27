@@ -242,6 +242,40 @@ class DAOTest
   }
 
   @Test
+  void partKnowsItsTray() throws SQLException
+  {
+    animalDAO.create(createAnimal(ANIMAL_1, AnimalType.PIG, 105.5f));
+    trayDAO.create(new Tray(TRAY_1, 50f, PartType.PORK_HAM));
+    Part onTray = new Part(PART_1, ANIMAL_1, 12.5f, PartType.PORK_HAM, null);
+    onTray.setTrayId(TRAY_1);
+    partDAO.create(onTray);
+    partDAO.create(new Part(PART_2, ANIMAL_1, 13f, PartType.PORK_HAM, null));
+
+    assertEquals(TRAY_1, partDAO.getById(PART_1).orElseThrow().getTrayId());
+    assertNull(partDAO.getById(PART_2).orElseThrow().getTrayId());
+  }
+
+  @Test
+  void partOnlyGoesOnTrayIfItFits() throws SQLException
+  {
+    animalDAO.create(createAnimal(ANIMAL_1, AnimalType.PIG, 105.5f));
+    trayDAO.create(new Tray(TRAY_1, 20f, PartType.PORK_HAM));
+    partDAO.create(new Part(PART_1, ANIMAL_1, 12.5f, PartType.PORK_HAM, null));
+    partDAO.create(new Part(PART_2, ANIMAL_1, 13f, PartType.PORK_HAM, null));
+    partDAO.create(new Part(PART_3, ANIMAL_1, 7.5f, PartType.PORK_HAM, null));
+
+    assertTrue(trayDAO.addPartToTrayIfItFits(TRAY_1, PART_1));
+    assertFalse(trayDAO.addPartToTrayIfItFits(TRAY_1, PART_2)); // 25.5 > 20
+    assertTrue(trayDAO.addPartToTrayIfItFits(TRAY_1, PART_3));  // exactly 20
+    // A part already on the tray is not counted twice.
+    assertTrue(trayDAO.addPartToTrayIfItFits(TRAY_1, PART_1));
+
+    assertEquals(List.of(PART_1, PART_3),
+        ids(partDAO.getPartsByTrayId(TRAY_1), Part::getPartId));
+    assertNull(partDAO.getById(PART_2).orElseThrow().getTrayId());
+  }
+
+  @Test
   void traysAreFetchedByPartTypeAndIds() throws SQLException
   {
     trayDAO.create(new Tray(TRAY_1, 50f, PartType.PORK_HAM));

@@ -1,6 +1,7 @@
 package main.slaughterhouse.server.controller;
 
 import main.slaughterhouse.server.repository.RepositoryException;
+import main.slaughterhouse.server.service.BusinessRuleException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -34,6 +35,13 @@ public class ApiExceptionHandler
   public ProblemDetail notFound(NoSuchElementException e)
   {
     return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+  }
+
+  /** A broken business rule, e.g. a part that would make its tray too heavy. */
+  @ExceptionHandler(BusinessRuleException.class)
+  public ProblemDetail conflict(BusinessRuleException e)
+  {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
   }
 
   /**

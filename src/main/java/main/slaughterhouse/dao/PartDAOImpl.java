@@ -7,6 +7,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -33,8 +34,9 @@ public class PartDAOImpl implements PartDAO
   @Override
   public int create(Part part) throws SQLException
   {
-    String sql = "INSERT INTO part (part_id, animal_id, part_weight, part_type, registration_time) "
-        + "VALUES (" + idOrGenerated("part", "part_id") + ", ?, ?, ?, ?) RETURNING part_id";
+    String sql = "INSERT INTO part (part_id, animal_id, part_weight, part_type, registration_time, "
+        + "tray_id) VALUES (" + idOrGenerated("part", "part_id") + ", ?, ?, ?, ?, ?) "
+        + "RETURNING part_id";
 
     try (Connection connection = database.getConnection();
         PreparedStatement statement = connection.prepareStatement(sql))
@@ -44,6 +46,7 @@ public class PartDAOImpl implements PartDAO
       statement.setFloat(3, part.getPartWeight());
       statement.setString(4, part.getPartType().name());
       statement.setTimestamp(5, toSqlTimestamp(part.getRegistrationTime()));
+      statement.setObject(6, part.getTrayId(), Types.INTEGER);
       return executeInsertReturningId(statement);
     }
   }
@@ -136,12 +139,14 @@ public class PartDAOImpl implements PartDAO
     {
       while (resultSet.next())
       {
-        parts.add(new Part(
+        Part part = new Part(
             resultSet.getInt("part_id"),
             resultSet.getInt("animal_id"),
             resultSet.getFloat("part_weight"),
             PartType.valueOf(resultSet.getString("part_type")),
-            toDateTime(resultSet.getTimestamp("registration_time"))));
+            toDateTime(resultSet.getTimestamp("registration_time")));
+        part.setTrayId(resultSet.getObject("tray_id", Integer.class));
+        parts.add(part);
       }
     }
 

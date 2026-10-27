@@ -9,6 +9,8 @@ public class Part
   private float partWeight;
   private final PartType partType;
   private final DateTime registrationTime;
+  // The tray the part lies in - null when it is not on a tray.
+  private Integer trayId;
 
   public Part(int partId, int animalId, float partWeight, PartType partType,
       DateTime registrationTime)
@@ -48,5 +50,15 @@ public class Part
   public DateTime getRegistrationTime()
   {
     return registrationTime;
+  }
+
+  public Integer getTrayId()
+  {
+    return trayId;
+  }
+
+  public void setTrayId(Integer trayId)
+  {
+    this.trayId = trayId;
   }
 }
