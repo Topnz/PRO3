@@ -7,6 +7,7 @@ import main.slaughterhouse.domain.PartType;
 import main.slaughterhouse.domain.Product;
 import main.slaughterhouse.domain.ProductCategory;
 import main.slaughterhouse.domain.RepackProduct;
+import main.slaughterhouse.domain.TrayUsage;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -92,6 +93,138 @@ public class ProductDAOImpl implements ProductDAO
   }
 
   /**
+   * Creates a product using a specified quantity of parts from each tray.
+   * All inserts and availability checks are performed in one transaction.
+   */
+  @Override
+  public int create(Product product, List<TrayUsage> trays) throws SQLException
+  {
+    if (product == null || trays == null || trays.isEmpty())
+    {
+      throw new IllegalArgumentException("Product and trays are required");
+    }
+
+    String sql = "INSERT INTO product (product_id, product_category, packed_time, "
+        + "destination_id, recalled_at, recall_reason) VALUES ("
+        + idOrGenerated("product", "product_id")
+        + ", ?, ?, ?, ?, ?) RETURNING product_id";
+
+    try (Connection connection = database.getConnection())
+    {
+      connection.setAutoCommit(false);
+
+      try
+      {
+        // Lock the trays to prevent concurrent packing from using
+        // the same available parts.
+        for (TrayUsage usage : trays.stream()
+            .sorted(java.util.Comparator.comparingInt(TrayUsage::trayId))
+            .toList())
+        {
+          if (usage.trayId() <= 0 || usage.quantity() <= 0)
+          {
+            throw new IllegalArgumentException(
+                "Tray id and quantity must be positive");
+          }
+
+          try (PreparedStatement lock = connection.prepareStatement(
+              "SELECT tray_id FROM tray WHERE tray_id = ? FOR UPDATE"))
+          {
+            lock.setInt(1, usage.trayId());
+
+            try (ResultSet resultSet = lock.executeQuery())
+            {
+              if (!resultSet.next())
+              {
+                throw new SQLException(
+                    "Tray " + usage.trayId() + " does not exist");
+              }
+            }
+          }
+
+          String availabilitySql =
+              "SELECT "
+                  + "(SELECT COUNT(*) FROM part WHERE tray_id = ?) - "
+                  + "(SELECT CASE "
+                  + "WHEN COUNT(*) FILTER (WHERE quantity IS NULL) > 0 "
+                  + "THEN NULL "
+                  + "ELSE COALESCE(SUM(quantity), 0) END "
+                  + "FROM product_tray WHERE tray_id = ?)";
+
+          try (PreparedStatement check =
+              connection.prepareStatement(availabilitySql))
+          {
+            check.setInt(1, usage.trayId());
+            check.setInt(2, usage.trayId());
+
+            try (ResultSet resultSet = check.executeQuery())
+            {
+              resultSet.next();
+              int available = resultSet.getInt(1);
+
+              if (resultSet.wasNull())
+              {
+                throw new SQLException(
+                    "Tray " + usage.trayId()
+                        + " has existing product links with unknown quantities");
+              }
+
+              if (usage.quantity() > available)
+              {
+                throw new SQLException(
+                    "Tray " + usage.trayId()
+                        + " only has " + available + " available parts");
+              }
+            }
+          }
+        }
+
+        int productId;
+
+        try (PreparedStatement statement = connection.prepareStatement(sql))
+        {
+          setIdOrGenerate(statement, 1, product.getProductId());
+          statement.setString(2, product.getProductCategory().name());
+          statement.setTimestamp(3, toSqlTimestamp(product.getPackedTime()));
+          setDestinationId(connection, statement, 4, product.getDestination());
+          statement.setTimestamp(5, toSqlTimestamp(product.getRecalledAt()));
+          statement.setString(6, product.getRecallReason());
+
+          productId = executeInsertReturningId(statement);
+        }
+
+        insertSubtype(connection, productId, product);
+
+        String traySql =
+            "INSERT INTO product_tray (product_id, tray_id, quantity) "
+                + "VALUES (?, ?, ?)";
+
+        try (PreparedStatement statement =
+            connection.prepareStatement(traySql))
+        {
+          for (TrayUsage usage : trays)
+          {
+            statement.setInt(1, productId);
+            statement.setInt(2, usage.trayId());
+            statement.setInt(3, usage.quantity());
+            statement.addBatch();
+          }
+
+          statement.executeBatch();
+        }
+
+        connection.commit();
+        return productId;
+      }
+      catch (SQLException | RuntimeException e)
+      {
+        connection.rollback();
+        throw e;
+      }
+    }
+  }
+
+  /**
    * Updates the product's and its subtype's columns and replaces its tray links.
    * The category cannot change.
    */
@@ -159,6 +292,35 @@ public class ProductDAOImpl implements ProductDAO
       statement.setInt(1, productId);
       List<Product> products = readProducts(connection, statement);
       return products.isEmpty() ? Optional.empty() : Optional.of(products.get(0));
+    }
+  }
+
+  @Override
+  public int countUsedPartsByTrayId(int trayId) throws SQLException
+  {
+    String sql = "SELECT "
+        + "COUNT(*) FILTER (WHERE quantity IS NULL) AS unknown_count, "
+        + "COALESCE(SUM(quantity), 0) AS used_count "
+        + "FROM product_tray WHERE tray_id = ?";
+
+    try (Connection connection = database.getConnection();
+        PreparedStatement statement = connection.prepareStatement(sql))
+    {
+      statement.setInt(1, trayId);
+
+      try (ResultSet resultSet = statement.executeQuery())
+      {
+        resultSet.next();
+
+        if (resultSet.getInt("unknown_count") > 0)
+        {
+          throw new SQLException(
+              "Tray " + trayId
+                  + " has existing product links with unknown quantities");
+        }
+
+        return resultSet.getInt("used_count");
+      }
     }
   }
 

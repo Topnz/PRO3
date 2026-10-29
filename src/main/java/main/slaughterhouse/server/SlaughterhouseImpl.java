@@ -151,6 +151,7 @@ public class SlaughterhouseImpl
     }
   }
 
+
   private static DateTime now()
   {
     OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
