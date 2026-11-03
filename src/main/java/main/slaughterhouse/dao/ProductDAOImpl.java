@@ -224,9 +224,12 @@ public class ProductDAOImpl implements ProductDAO
     }
   }
 
+
   /**
-   * Updates the product's and its subtype's columns and replaces its tray links.
-   * The category cannot change.
+   * Updates the product and its subtype.
+   * Preserves quantities for unchanged tray links.
+   * Removes old tray links and adds new ones without a known quantity.
+   * The product category cannot change.
    */
   @Override
   public void update(Product product) throws SQLException
@@ -237,8 +240,10 @@ public class ProductDAOImpl implements ProductDAO
     try (Connection connection = database.getConnection())
     {
       connection.setAutoCommit(false);
+
       try
       {
+        // Update product information
         try (PreparedStatement statement = connection.prepareStatement(sql))
         {
           statement.setTimestamp(1, toSqlTimestamp(product.getPackedTime()));
@@ -249,25 +254,61 @@ public class ProductDAOImpl implements ProductDAO
           statement.executeUpdate();
         }
 
+        // Update product subtype
         updateSubtype(connection, product);
 
+
+
+        // Find existing tray links
+        List<Integer> existingTrayIds = getExistingTrayIds(
+            connection, product.getProductId());
+
+        // Delete only tray links that have been removed
         try (PreparedStatement statement = connection.prepareStatement(
-            "DELETE FROM product_tray WHERE product_id = ?"))
+            "DELETE FROM product_tray WHERE product_id = ? AND tray_id = ?"))
         {
-          statement.setInt(1, product.getProductId());
-          statement.executeUpdate();
+          for (int trayId : existingTrayIds)
+          {
+            if (!product.getTrayIds().contains(trayId))
+            {
+              statement.setInt(1, product.getProductId());
+              statement.setInt(2, trayId);
+              statement.addBatch();
+            }
+          }
+
+          statement.executeBatch();
         }
 
-        insertTrayLinks(connection, product.getProductId(), product);
+        // Insert only new tray links
+        // Existing links and their quantities remain unchanged
+        try (PreparedStatement statement = connection.prepareStatement(
+            "INSERT INTO product_tray (product_id, tray_id) VALUES (?, ?) "
+                + "ON CONFLICT (product_id, tray_id) DO NOTHING"))
+        {
+          for (int trayId : product.getTrayIds())
+          {
+            if (!existingTrayIds.contains(trayId))
+            {
+              statement.setInt(1, product.getProductId());
+              statement.setInt(2, trayId);
+              statement.addBatch();
+            }
+          }
+
+          statement.executeBatch();
+        }
+
         connection.commit();
       }
-      catch (SQLException e)
+      catch (SQLException | RuntimeException e)
       {
         connection.rollback();
         throw e;
       }
     }
   }
+
 
   @Override
   public void delete(int productId) throws SQLException
@@ -506,6 +547,28 @@ public class ProductDAOImpl implements ProductDAO
         statement.setInt(index, resultSet.getInt("destination_id"));
       }
     }
+  }
+
+  private List<Integer> getExistingTrayIds(Connection connection, int productId)
+      throws SQLException
+  {
+    List<Integer> trayIds = new ArrayList<>();
+
+    try (PreparedStatement statement = connection.prepareStatement(
+        "SELECT tray_id FROM product_tray WHERE product_id = ?"))
+    {
+      statement.setInt(1, productId);
+
+      try (ResultSet resultSet = statement.executeQuery())
+      {
+        while (resultSet.next())
+        {
+          trayIds.add(resultSet.getInt("tray_id"));
+        }
+      }
+    }
+
+    return trayIds;
   }
 
   private void insertTrayLinks(Connection connection, int productId, Product product)

@@ -5,6 +5,8 @@ import main.slaughterhouse.dao.AnimalDAOImpl;
 import main.slaughterhouse.dao.DatabaseConnection;
 import main.slaughterhouse.dao.PartDAOImpl;
 import main.slaughterhouse.dao.TrayDAO;
+import main.slaughterhouse.dao.ProductDAO;
+import main.slaughterhouse.dao.ProductDAOImpl;
 import main.slaughterhouse.dao.TrayDAOImpl;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -49,5 +51,11 @@ public class SlaughterhouseWebApplication
   public TrayDAO trayDAO(DatabaseConnection database, PartDAOImpl partDAO)
   {
     return new TrayDAOImpl(database, partDAO);
+  }
+
+  @Bean
+  public ProductDAO productDAO(DatabaseConnection database)
+  {
+    return new ProductDAOImpl(database);
   }
 }
